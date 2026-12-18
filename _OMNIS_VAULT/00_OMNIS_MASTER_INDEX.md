@@ -1,0 +1,16 @@
+# O.M.N.I.S. v4.5.0-GA Master Index & Driven Dependency Map
+
+- **Verze aplikace / Topologie:** `v4.5.0-GA` (`versionCode = 450`, `applicationId = com.aistudio.omnis.app.bnndfx`, **Zero-Secret Thin Client + PostgreSQL Server Vault**)
+- **Edge & Server Databáze:** Room **v19** (`omnis_local_db` + `omnis_sync_outbox` + `omnis_local_vectors_64d`, SQLCipher AES-256-CBC) ↔ **PostgreSQL 17** (`secret_vault`, `runtime_config`, `model_registry`, `prompt_policies`, `pgvector`, `Apache AGE`, `zk_audit_ledger`)
+- **Navigační Mapa (`OmnisTab`):** 26 obrazovek (18 uživatelských v `UserTabRouter` + 8 exkluzivních pro `ADMIN_OPERATOR` v `AdminTabRouter`)
+- **Konsolidované CI/CD & OCI:** `.github/workflows/production-ci-cd.yml`, `.github/workflows/deploy.yml`, `scripts/deploy_oci_ps.ps1`, `scripts/deploy_oracle_cloud.sh`
+
+| NODE_ID | Plane / Subsystem | Vault Path | Upstream Triggers | Downstream Dependents | Cross-Domain Couplings (Code/Lex/FinOps) | Status & Integrity |
+|---|---|---|---|---|---|---|
+| `[NODE-EPI-001]` | Epistemic / Ontology | `_OMNIS_VAULT/01_EPISTEMIC_PLANE/entities_registry.json` | `User Request`, `System Axioms` | `[NODE-SYN-001]`, `[NODE-PRX-001]` | Ontology ↔ GDPR Art.15 ↔ PostgreSQL 17 (`secret_vault` + 27 tables) + Room v19 (`26 routes`) | `ACTIVE` (`SHA256:cff937b3bdf5ee05c1f0a5a98a1a9762729978f40d257c6e69fe2bf8c96b6b13`) |
+| `[NODE-SYN-001]` | Synthetic / SIGMA-OMEGA | `_OMNIS_VAULT/02_SYNTHETIC_PLANE/apex_impact_matrices.json` | `[NODE-EPI-001]` | `[NODE-PRX-001]`, `[ERR-001]` | Red-Team ↔ NIS2 Risk ↔ 8D Harmonic Mean & Inference Cost | `ACTIVE` (`SHA256:cf540bcfac067ddfdf3940a30586a4480843d1979291aea8883a37df25ada250`) |
+| `[NODE-PRX-001]` | Praxeological / Code | `_OMNIS_VAULT/03_PRAXEOLOGICAL_PLANE/code_artifacts/OmnisOrchestrator.kt` | `[NODE-SYN-001]` | `[STEP-001]`, `[IMP-001]` | Kotlin Coroutine Mutex ↔ OWASP ↔ Latency | `REMEDIATED` (`SHA256:a424697851cb0d3d31fce437e8901816793567b5443df94c4652c4a9a85f882d`) |
+| `[ERR-001]` | Audit / Defect | `_OMNIS_VAULT/04_AUDIT_AND_REMEDIATION/defect_registry.md` | `[NODE-SYN-001]` | `[FIX-001]` | Concurrency, Pipeline Async/Harmonic, Zero-Secret Parity ↔ ISO 27001 ↔ Zero-Defect Gate | `RESOLVED` (`SHA256:743ef1fa985db175482abd5e7c59c05e0f47751b9eb26899792662d2675672f6`) |
+| `[FIX-001]` | Remediation / Blueprint | `_OMNIS_VAULT/04_AUDIT_AND_REMEDIATION/remediation_blueprints.md` | `[ERR-001]` | `[IMP-001]` | Advisory Lock + PG17 Server Vault (`VAULT_MASTER_KEY`) + Room v19 SQLCipher ↔ GDPR Art.32 | `DEFINITIVE_LOCKED` (`SHA256:f96ccd3b444474ab22bcba4fff4e294e19768563c5d50ed961cf1816ff20e627`) |
+| `[IMP-001]` | Verification / Matrix | `_OMNIS_VAULT/04_AUDIT_AND_REMEDIATION/impact_verifications.md` | `[FIX-001]` | `[STEP-001]` | Coverage Gate >= 80% + 8D Harmonic + Q_omnis ↔ NIS2 Audit ↔ $0/mo OSS TCO | `VERIFIED` (`SHA256:42ecc4e8d82989d78dc5ca0749f6a10b1705b5a10e6c39dcbc38450277af173f`) |
+| `[STEP-001]` | Roadmap / Execution | `_OMNIS_VAULT/04_AUDIT_AND_REMEDIATION/execution_roadmap.md` | `[IMP-001]` | System Deployment | CI/CD (`production-ci-cd.yml` & `deploy.yml`) + OCI (`deploy_oci_ps.ps1`) ↔ Integrity Gate | `VERIFIED_READY` (`SHA256:eb636b80d2b28f2d87aa143ce9278f9799dc3bb74af46a4204ddbbcb928b3643`) |

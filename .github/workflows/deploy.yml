@@ -1,0 +1,225 @@
+name: Deploy Production Android Release & Sovereign Stack
+
+on:
+  push:
+    tags:
+      - "v*.*.*"
+    branches:
+      - "release/*"
+  workflow_dispatch:
+    inputs:
+      backend_url:
+        description: "Production Sovereign OMNIS_BACKEND_URL"
+        required: false
+        default: "https://omnisbysuseto.duckdns.org"
+      deploy_oci_backend:
+        description: "Deploy backend stack to OCI Always Free VM (if OCI_VM_HOST secret is set)"
+        required: false
+        type: boolean
+        default: false
+      allow_unsigned_debug:
+        description: "Allow UNSIGNED-DEBUG- build (manual dispatch only, never publishes Release)"
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+jobs:
+  verify_gates_and_release:
+    name: Verify Integrity Gates, Build Signed/R8 AAB & APK, Publish Release
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Source Code
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: "3.11"
+
+      - name: Run Vault, Schema & Legacy Parity Gate
+        run: |
+          chmod +x scripts/pre_deletion_gate.sh scripts/verify_and_clean_legacy.sh
+          ./scripts/pre_deletion_gate.sh
+          ./scripts/verify_and_clean_legacy.sh --verify-only
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
+        with:
+          java-version: "17"
+          distribution: "temurin"
+          cache: "gradle"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@9fc6c4e9069bf8d3d10b2204b1fb8f6ef7065407 # v3
+
+      - name: Grant Execute Permission to Gradle Wrapper
+        run: chmod +x gradlew || true
+
+      - name: Run Unit & Robolectric Verification Gate
+        run: |
+          if [ -f "./gradlew" ]; then
+            ./gradlew :app:testDebugUnitTest --no-daemon --stacktrace
+          else
+            gradle :app:testDebugUnitTest --no-daemon --stacktrace
+          fi
+
+      - name: Enforce Signed Release Keystore Gate
+        env:
+          OMNIS_KEYSTORE_BASE64: ${{ secrets.OMNIS_KEYSTORE_BASE64 }}
+          OMNIS_KEYSTORE_PASSWORD: ${{ secrets.OMNIS_KEYSTORE_PASSWORD }}
+          OMNIS_KEY_ALIAS: ${{ secrets.OMNIS_KEY_ALIAS }}
+          OMNIS_KEY_PASSWORD: ${{ secrets.OMNIS_KEY_PASSWORD }}
+          ALLOW_UNSIGNED_DEBUG: ${{ github.event.inputs.allow_unsigned_debug || 'false' }}
+        run: |
+          IS_RELEASE_REF=false
+          if [[ "${GITHUB_REF}" == refs/tags/v* || "${GITHUB_REF}" == refs/heads/release/* ]]; then
+            IS_RELEASE_REF=true
+          fi
+
+          HAS_SIGNING=true
+          if [[ -z "${OMNIS_KEYSTORE_BASE64}" || -z "${OMNIS_KEYSTORE_PASSWORD}" || -z "${OMNIS_KEY_ALIAS}" || -z "${OMNIS_KEY_PASSWORD}" ]]; then
+            HAS_SIGNING=false
+          fi
+
+          if [[ "${HAS_SIGNING}" == "true" ]]; then
+            echo "${OMNIS_KEYSTORE_BASE64}" | base64 --decode > "${RUNNER_TEMP}/omnis-release.jks"
+            echo "OMNIS_KEYSTORE_FILE=${RUNNER_TEMP}/omnis-release.jks" >> "$GITHUB_ENV"
+            echo "OMNIS_SIGNING_STATUS=SIGNED" >> "$GITHUB_ENV"
+            echo "ARTIFACT_PREFIX=" >> "$GITHUB_ENV"
+            echo "ARTIFACT_NAME=Omnis-release-artifacts" >> "$GITHUB_ENV"
+          else
+            if [[ "${IS_RELEASE_REF}" == "true" ]]; then
+              echo "::error::[FIX-07] Release deployment na '${GITHUB_REF}' vyžaduje podepsaný keystore (OMNIS_KEYSTORE_BASE64 + hesla). Nepodepsaný build zakázán."
+              exit 1
+            fi
+            if [[ "${GITHUB_EVENT_NAME}" != "workflow_dispatch" || "${ALLOW_UNSIGNED_DEBUG}" != "true" ]]; then
+              echo "::error::[FIX-07] Chybí podpisový keystore OMNIS_KEYSTORE_BASE64. Pro manuální testovací build je nutné explicitně zapnout allow_unsigned_debug=true."
+              exit 1
+            fi
+            echo "::warning::[FIX-07] Spouštím manuální nepodepsaný build s prefixem UNSIGNED-DEBUG- (bez publikace do GitHub Releases)."
+            echo "OMNIS_SIGNING_STATUS=UNSIGNED_DEBUG_ONLY" >> "$GITHUB_ENV"
+            echo "ARTIFACT_PREFIX=UNSIGNED-DEBUG-" >> "$GITHUB_ENV"
+            echo "ARTIFACT_NAME=UNSIGNED-DEBUG-Omnis-artifacts" >> "$GITHUB_ENV"
+          fi
+
+      - name: Build Android Release AAB & APK
+        env:
+          OMNIS_BACKEND_URL: ${{ github.event.inputs.backend_url || secrets.OMNIS_BACKEND_URL || 'https://omnisbysuseto.duckdns.org' }}
+          OMNIS_KEYSTORE_PASSWORD: ${{ secrets.OMNIS_KEYSTORE_PASSWORD }}
+          OMNIS_KEY_ALIAS: ${{ secrets.OMNIS_KEY_ALIAS }}
+          OMNIS_KEY_PASSWORD: ${{ secrets.OMNIS_KEY_PASSWORD }}
+        run: |
+          if [ -f "./gradlew" ]; then
+            ./gradlew :app:bundleRelease :app:assembleRelease -POMNIS_BACKEND_URL="$OMNIS_BACKEND_URL" --no-daemon --stacktrace
+          else
+            gradle :app:bundleRelease :app:assembleRelease -POMNIS_BACKEND_URL="$OMNIS_BACKEND_URL" --no-daemon --stacktrace
+          fi
+
+      - name: Prepare Release Artifacts, Provenance & SHA256SUMS.txt
+        run: |
+          mkdir -p build-artifacts
+          PREFIX="${ARTIFACT_PREFIX:-}"
+          AAB_PATH=$(find app/build/outputs/bundle/release/ -name "*.aab" | head -n 1)
+          APK_PATH=$(find app/build/outputs/apk/release/ -name "*.apk" | head -n 1)
+          if [ -n "$AAB_PATH" ]; then
+            cp "$AAB_PATH" "build-artifacts/${PREFIX}Omnis-release.aab"
+          fi
+          if [ -n "$APK_PATH" ]; then
+            cp "$APK_PATH" "build-artifacts/${PREFIX}Omnis-release.apk"
+          fi
+          SIGNING_STATUS="${OMNIS_SIGNING_STATUS:-UNSIGNED_DEBUG_ONLY}"
+          {
+            echo "SIGNING_STATUS=${SIGNING_STATUS}"
+            echo "R8_MINIFICATION=ENABLED"
+            echo "BUILT_AT_UTC=$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+            echo "KEYSTORE_PRESENT=$( [ "${SIGNING_STATUS}" = "SIGNED" ] && echo "true" || echo "false" )"
+            echo "COMMIT_SHA=${GITHUB_SHA}"
+          } > build-artifacts/SIGNING_STATUS.txt
+          (cd build-artifacts && sha256sum * > SHA256SUMS.txt)
+          cat build-artifacts/SIGNING_STATUS.txt
+          cat build-artifacts/SHA256SUMS.txt
+
+      - name: Upload Release Artifacts
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: ${{ env.ARTIFACT_NAME }}
+          path: build-artifacts/
+          retention-days: 30
+
+      - name: Publish Signed GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v') && env.OMNIS_SIGNING_STATUS == 'SIGNED'
+        uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2
+        with:
+          name: "O.M.N.I.S. APEX ${{ github.ref_name }}"
+          body: |
+            ### 🚀 O.M.N.I.S. APEX v4.5.0-GA Production Release
+            - **Unit & Robolectric Gate:** PASSED
+            - **Vault & Schema Gate (`pre_deletion_gate.sh`):** PASSED
+            - **Signing Status:** `SIGNED`
+            - **Release Artifacts:** `Omnis-release.aab`, `Omnis-release.apk`, `SIGNING_STATUS.txt`, `SHA256SUMS.txt`
+            - **Commit SHA:** `${{ github.sha }}`
+          files: build-artifacts/*
+          prerelease: false
+          generate_release_notes: true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  deploy_to_oci_ampere:
+    name: Zero-Cost Deterministic Deploy to OCI Always Free VM
+    needs: [ verify_gates_and_release ]
+    if: ${{ startsWith(github.ref, 'refs/tags/v') || inputs.deploy_oci_backend == true }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Deploy Exact Commit/Tag via SSH & Verify /readyz with Auto-Rollback
+        uses: appleboy/ssh-action@029f5b4aeeeb58fdfe1410a5d17f967dacf36262 # v1.0.3
+        env:
+          TARGET_REF: ${{ github.ref_name }}
+          TARGET_SHA: ${{ github.sha }}
+        with:
+          host: ${{ secrets.OCI_VM_HOST }}
+          username: ${{ secrets.OCI_VM_USER }}
+          key: ${{ secrets.OCI_SSH_PRIVATE_KEY }}
+          envs: TARGET_REF,TARGET_SHA
+          script: |
+            set -euo pipefail
+            cd /opt/omnis
+
+            PREV_SHA="$(git rev-parse HEAD)"
+            echo "[FIX-08] Current deployed SHA: ${PREV_SHA} -> Target ref=${TARGET_REF} sha=${TARGET_SHA}"
+
+            git fetch --tags --force origin
+            git checkout --force "${TARGET_SHA}"
+
+            ACTUAL_SHA="$(git rev-parse HEAD)"
+            if [[ "${ACTUAL_SHA}" != "${TARGET_SHA}" ]]; then
+              echo "ERROR: Checkout SHA mismatch (expected ${TARGET_SHA}, got ${ACTUAL_SHA})"
+              exit 1
+            fi
+
+            docker compose up --build -d
+
+            READY=false
+            for attempt in $(seq 1 24); do
+              HTTP_CODE="$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8000/readyz || echo '000')"
+              echo "[FIX-08] /readyz check attempt ${attempt}/24 -> HTTP ${HTTP_CODE}"
+              if [[ "${HTTP_CODE}" == "200" ]]; then
+                READY=true
+                break
+              fi
+              sleep 5
+            done
+
+            if [[ "${READY}" != "true" ]]; then
+              echo "::error::[FIX-08] Deployment verification failed on /readyz — printing backend logs and rolling back to ${PREV_SHA}"
+              docker compose logs --tail=80 backend || true
+              git checkout --force "${PREV_SHA}"
+              docker compose up --build -d
+              exit 1
+            fi
+
+            docker image prune -f
+            echo "[FIX-08] Deterministic deployment of ${TARGET_SHA} verified via HTTP 200 /readyz."

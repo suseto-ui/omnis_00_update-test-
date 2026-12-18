@@ -1,0 +1,233 @@
+# OMNIS by Suseto – Kompletní operátorský, technický a architektonický manuál (v4.5.0-GA)
+
+**OMNIS by Suseto (Autonomous Polymathic Execution & Invariant Engine — AKGE-8D)** je transdisciplinární kognitivní architektura pro Android (Kotlin 2.0 / Jetpack Compose Material 3, `versionCode = 450`, `versionName = "4.5.0"`, **striktně online-only Zero-Secret klient**) integrovaná s Python FastAPI backendem, **PostgreSQL 17** (`pgvector` 64D HNSW, `Apache AGE` `omnis_causal_graph`, `pgcrypto` Server Vault), **ElectricSQL 1.8.1** synchronizací a **8D tenzorovou logikou** s harmonickým vážením dopadů.
+
+---
+
+## 📖 ČÁST I: UŽIVATELSKÝ, RBAC A NAVIGAČNÍ SYSTÉM (26 TRAS)
+
+### 1.1 Dvoudimenzionální řízení rozhraní (Dimenze A × Dimenze B)
+
+```mermaid
+quadrantChart
+    title Dvoudimenzionální řízení rozhraní O.M.N.I.S.
+    x-axis Kognitivní úroveň: BEGINNER --> EXPERT
+    y-axis Bezpečnostní role: STANDARD_USER --> ADMIN_OPERATOR
+    quadrant-1 Správce infrastruktury & Expert
+    quadrant-2 Správce v přehledovém režimu
+    quadrant-3 Běžný uživatel & Začátečník
+    quadrant-4 Analytik s expertním pohledem
+```
+
+| Dimenze | Typ řízení | Hodnoty | Dopad na logiku a výstup |
+| :--- | :--- | :--- | :--- |
+| **Dimenze A** | **Bezpečnostní role (RBAC)** | `STANDARD_USER` vs `ADMIN_OPERATOR` | Řídí přístup k 18 uživatelským vs 26 celkovým obrazovkám, spouštění servisních akcí (včetně Server Vault konzole), kvóty v `runtime_config` a formátování odpovědi v `UnifiedResponseEvaluator`. |
+| **Dimenze B** | **Kognitivní pokročilost** | `BEGINNER` vs `EXPERT` | Řídí zapnutí preflight `OmnisPromptGateway`, hustotu indikátorů v `ChatView`, úroveň vysvětlení a viditelnost diagnostických metrik. |
+
+### 1.2 Kompletní mapa všech 26 navigačních tras (`OmnisTab`)
+
+Veškeré trasy definuje `enum class OmnisTab` (`app/src/main/java/com/example/ui/OmnisNavigationState.kt`). Přístup je hlídán na úrovni `OmnisViewModel.setTab` i oddělených routerů `UserTabRouter.kt` (18 povolených tras) a `AdminTabRouter.kt` (všech 26 tras).
+
+| # | `OmnisTab` ID | Router | Role | Cílový Composable / modul | Primární funkce |
+| :-: | :--- | :--- | :--- | :--- | :--- |
+| 1 | `CHAT` | User + Admin | `STANDARD_USER`+ | `ChatView` + `DomainDetailContent` | Hlavní kognitivní chat, `ChatStatusBanner`, hlas / Photo Picker / serverové OCR vstupy, ZK odznaky |
+| 2 | `DASHBOARD` | User + Admin | `STANDARD_USER`+ | `OmnisCockpitView` | Rychlý operační kokpit posledního výstupu, cílů a Eco režimu |
+| 3 | `NEXUS` | User + Admin | `STANDARD_USER`+ | `NexusVisualizerView` / `NexusView` | Topologie agentní sítě a interaktivní multi-agentní spolupráce |
+| 4 | `MULTI_AGENT_DEBATE` | User + Admin | `STANDARD_USER`+ | `MultiAgentDebateView` | Strukturovaná oponentní debata mezi specializovanými agenty |
+| 5 | `CORE_TELEMETRY` | User + Admin | `STANDARD_USER`+ | `CoreTelemetryHubView` | Hub jádrové telemetrie filtrovaný podle `UserRole` |
+| 6 | `SYNC_LOGS` | User + Admin | `STANDARD_USER`+ | `SyncLogScreen` | Stav synchronizační fronty `omnis_sync_outbox` do PostgreSQL 17 a `SyncLogManager` |
+| 7 | `GUIDE` | User + Admin | `STANDARD_USER`+ | `MethodologyView` | Metodika AKGE-8D, Server Vault architektura a průvodce používáním dle role |
+| 8 | `GOALS` | User + Admin | `STANDARD_USER`+ | `GoalTrackerView` | Správa cílů, milníků a kompenzačních úkolů |
+| 9 | `SCENARIOS` | User + Admin | `STANDARD_USER`+ | `ScenarioPlannerView` | Projekce strategických scénářů z posledního záznamu |
+| 10 | `ARTIFACTS` | User + Admin | `STANDARD_USER`+ | `ArtifactGalleryView` | Galerie generovaných artefaktů s exportem a mazáním |
+| 11 | `MEMORY` | User + Admin | `STANDARD_USER`+ | `MemoryView` | Prohlížeč konsolidovaných paměťových fragmentů a sémantická injektáž |
+| 12 | `ANALYTICS` | User + Admin | `STANDARD_USER`+ | `OctagonDashboard` | 8D Radarová diagnostika, simulace skóre, komparace a fixace domén |
+| 13 | `CAUSAL_SIMULATOR` | User + Admin | `STANDARD_USER`+ | `CausalSimulatorView` | Interaktivní kauzální simulátor dopadů nad bazálním záznamem |
+| 14 | `DIALECTICS` | User + Admin | `STANDARD_USER`+ | `DialecticEngineView` | Dialektický engine (`/api/v1/inference/dialectic`) napojený do chatu |
+| 15 | `TENSOR_OVERSIGHT` | User + Admin | `STANDARD_USER`+ | `TensorOversightView` | Dohled nad tenzorovým pnutím $\sigma$ a stabilitou výpočtu |
+| 16 | `SETTINGS` | User + Admin | `STANDARD_USER`+ | `SettingsView` | Režim `BEGINNER`/`EXPERT`, výběr preferovaného serverového modelu, TTS, jazyk a synchronizace přes `PUT /api/v1/user/preferences` |
+| 17 | `PROFILE` | User + Admin | `STANDARD_USER`+ | `ProfileScreen` | Profil uživatele, role, biometrický zámek a správa JWT relace |
+| 18 | `REPUTATION` | User + Admin | `STANDARD_USER`+ | `UserProgressDashboard` | Přehled pokroku, reputace a konzistence práce se systémem |
+| 19 | `APEX_DASHBOARD` | Admin Only | `ADMIN_OPERATOR` | `ApexTelemetryDashboardView` | Agregovaná telemetrie APEX orchestrátoru a stability systému |
+| 20 | `ADMIN` | Admin Only | `ADMIN_OPERATOR` | `AdminHubView` (`AdminDbHealthCard`, `GeminiApiKeyDiagnosticCard`) | Diagnostika DB, správa schvalování uživatelů a **Server Vault & Remote Config konzole** (`secret_vault`, `model_registry`, `prompt_policies`) |
+| 21 | `NODES` | Admin Only | `ADMIN_OPERATOR` | `CognitiveNodesView` | Správa naučených kognitivních uzlů a čištění synchronizovaných dat |
+| 22 | `MATRIX` | Admin Only | `ADMIN_OPERATOR` | `OctagonDashboard` (Admin view) | Operátorský přímý vstup do 8D matice a korekčních akcí |
+| 23 | `TELEMETRY` | Admin Only | `ADMIN_OPERATOR` | `TelemetryDashboardView` | Nízkoúrovňové interní logy telemetrie a správa vyrovnávací paměti |
+| 24 | `TEST_SEMANTIC` | Admin Only | `ADMIN_OPERATOR` | `TestSemanticChatView` | Laboratoř pro testování sémantických vah a re-syntéz |
+| 25 | `DEV_PROMPT_LAB` | Admin Only | `ADMIN_OPERATOR` | `DevPromptLab` | Ladění prahů `OmnisPromptGateway`, živé testy serverové kaskády a diagnostika logů |
+| 26 | `PRODUCTION_AUDIT` | Admin Only | `ADMIN_OPERATOR` | `ProductionAuditView` | Produkční audit databáze, Zero-Secret politika a čištění starých záznamů (`daysOld = 14`) |
+
+> **Poznámka k RBAC izolaci:** Pokus `STANDARD_USER` o navigaci na libovolnou z tras 19–26 je zachycen v `OmnisViewModel.setTab` i ve výchozí větvi `UserTabRouter` a bezpečně přesměrován zpět na `OmnisTab.CHAT`.
+
+---
+
+## ⚙️ ČÁST II: HLOUBKOVÉ PROVÁZÁNÍ LOGIKY A ZPRACOVÁNÍ VÝSTUPŮ (END-TO-END)
+
+### 2.1 Klientská exekuční linka (Zero-Secret Thin Client + `DynamicRuntimeConfigManager`)
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant UI as Login / ChatView / Cockpit
+    participant CFG as DynamicRuntimeConfigManager
+    participant VM as OmnisViewModel
+    participant GW as OmnisPromptGateway & Sanitizer
+    participant DB as Room v19 (SQLCipher) + Outbox
+    participant CLI as OmnisGeminiClient (Zero-Secret Proxy)
+    participant MON as TensorMonitor + AkgeTensorKernel
+    participant OUT as UnifiedResponseEvaluator + ZK
+
+    UI->>CFG: GET /api/v1/client-gate (pre-auth min verze 450, údržba, intro)
+    UI->>CFG: Auth JWT / Google -> GET /api/v1/config/bootstrap
+    CFG-->>VM: Hydratace modelů, promptů, endpointů, kvót a preference
+    UI->>VM: sendQuery(rawPrompt)
+    VM->>VM: Anti-spam & Empty guard
+    alt Režim EXPERT + Gateway ON
+        VM->>GW: Preflight scoring (hrozby/hustota)
+    end
+    VM->>DB: Insert user OmnisRecord + omnis_sync_outbox
+    VM->>CLI: synthesize(sanitizedPrompt, role, ecoMode)
+    CLI->>CLI: OmnisPromptSanitizer + OmnisSemanticCache
+    CLI->>CLI: Gatekeeper G1-G6 + 6-Gate RefusalLadder + Komprese f(σ)
+    alt Online Backend Proxy dostupný
+        CLI->>CLI: JWT Bearer -> /api/v1/inference/cascade nebo /api/v3/omnis/process
+        Note right of CLI: Server Vault (secret_vault AES-GCM) + HttpResponseTelemetryParser (HTTP 429, Retry-After [5..300s], X-RateLimit-*)
+    else Jistič OPEN nebo nedostupný backend
+        CLI->>CLI: Pohotovostní režim jističe (OmnisCircuitBreaker Standby + 1s odpočet)
+    end
+    CLI-->>VM: Surový výstup + doménové vektory
+    VM->>MON: shouldTriggerSelfHealing() -> max 1x autokorekční smyčka
+    VM->>MON: AkgeTensorKernel.calculateWeightedHarmonicMean() (H_w)
+    VM->>OUT: OmnisConfidenceGate.generateZkCommitment(OMNIS-ZK-PROOF)
+    VM->>OUT: evaluateResponseForRole(STANDARD_USER vs ADMIN_OPERATOR)
+    OUT->>DB: Insert assistant OmnisRecord + ZK odznak + Outbox
+    DB-->>UI: StateFlow reaktivní vykreslení + ChatStatusBanner + ReadinessProbeRepository (/readyz)
+```
+
+#### Kritické mechanizmy na straně Androidu
+1. **Zero-Secret architektura a správa klíčů (`OmnisGeminiClient.KeyPool` & `ProductionAuditManager`):**
+   - Klientský APK soubor neobsahuje žádné API ani synchronizační klíče (`BuildConfig.GEMINI_API_KEY` a `OMNIS_SYNC_API_KEY` zůstávají prázdné). `OmnisGeminiClient.KeyPool.initFromContext` při startu proaktivně maže případná historická úložiště (`omnis_custom_keys_prefs`, `custom_gemini_key_1..3`).
+   - Veškerá inference (text, Vision OCR `/api/v1/inference/vision-ocr`, extrakce dokumentů `/api/v1/inference/document-extract`, dialektika `/api/v1/inference/dialectic`, komparace `/api/v1/inference/compare`, sumarizace `/api/v1/inference/summarize`) je směrována přes JWT autentizované backendové proxy endpointy a `HttpResponseTelemetryParser` (`HttpResponseTelemetry.kt`). Ten zachovává reálný HTTP kód (včetně `429`), ořezává `Retry-After` do `[5, 300]` s (chybějící/poškozená `429` hlavička -> výchozích `15` s), načítá `X-RateLimit-Limit` / `X-RateLimit-Remaining` (při absenci ponechává `null` bez syntézy falešných čísel) a rediguje citlivé tokeny v `serverDetail` (max 240 znaků).
+2. **Stav jističe, sdílený 1s odpočet, `/readyz` sonda a rolemi řízené UI (`ChatStatusBanner`, `SyncStatusComponent`, `AdminDbHealthCard`, `CoreTelemetryHubView`):**
+   - Při `HTTP 429` (okamžitě) nebo po 2 selháních v řadě přepne `OmnisCircuitBreaker` do `OPEN` s absolutním termínem `cooldownExpiresAtMs` a jediným sdíleným 1s korutinovým tickerem. Po vypršení cooldownu přejde do `HALF_OPEN` a atomický zámek `tryAcquireRequestPermission()` propustí právě jeden testovací probe požadavek; během aktivního `429` cooldownu potlačuje `OmnisGeminiClient` duplicitní opakovací smyčky, legacy kaskádní fallbacky i Self-Refine.
+   - Během aktivního `429` cooldownu je běžné tlačítko `Reset` neaktivní (`canManualReset() == false`); pouze `ADMIN_OPERATOR` má k dispozici potvrzovací dialog (`confirm_operator_override_button`) spouštějící auditovaný `operatorOverrideReset()` (bez klamavého tvrzení o obnově serverové kvóty).
+   - `ReadinessProbeRepository` ve foreground životním cyklu `OmnisViewModel` periodicky sonduje `GET /readyz` (30s interval v klidu, 10s při `DEGRADED_503`/`UNREACHABLE`, ručně přes `48.dp` tlačítka `readiness_recheck_button` / `btn_test_cloudsql_conn`) bez zásahu do inferenčního jističe. Rozlišuje `READY`, `DEGRADED_503` (včetně `reasons`: `app_not_ready`, `vault_not_loaded`, `migrations_not_applied`, `database_query_failed`), `UNREACHABLE` a `UNKNOWN`; záložní `/healthz` volá výhradně při `HTTP 404` (`legacyHealthFallbackUsed = true`, podsystémy ponechány `null`).
+   - `ChatStatusBanner` odděluje klidnou pilulku pro `STANDARD_USER` (`gemini_status_standard`, `rate_limit_cooldown_pill`) od expertní/operátorské telemetrické karty (`gemini_fallback_banner`, `rate_limit_quota_detail`, `readiness_status_badge`). Synchronizační vrstvy (`OmnisSyncRepository`, `OmnisApiGatewayClient`) při přechodném `429`/`503` ponechávají outbox položky `PENDING` a zastavují dávku při `429`; všechny interaktivní prvky v `DbHealthSection.kt` splňují minimální výšku `48.dp`.
+3. **Dynamický katalog modelů (`model_registry` & `/api/v1/config/bootstrap`):**
+   - Primární modely seedované a spravované na serveru v `backend/vault_config_service.py` (`DEFAULT_MODELS`, sjednoceno s `DynamicRuntimeConfigManager.UNIFIED_FALLBACK_MODELS` a `OmnisGeminiClient.MODEL_FALLBACK_ORDER`):
+     - `gemini-3.5-flash` (`provider = gemini`, `tier = eco`, `is_default_eco = true`)
+     - `gemini-2.5-flash` (`provider = gemini`, `tier = eco`)
+     - `gemini-flash-latest` (`provider = gemini`, `tier = eco`)
+     - `gemini-3.1-pro-preview` (`provider = gemini`, `tier = pro`, `is_default_pro = true`, role `AUDITOR` a `ADMIN_OPERATOR`)
+     - `llama-3.3-70b-versatile` (`provider = groq`, `tier = eco`)
+     - `openrouter/free` (`provider = openrouter`, `tier = eco`)
+   - Ceny a limity tokenů jsou mapovány v `GeminiModelPricing.kt`; konkrétní seznam modelů povolených pro roli přihlášeného uživatele dodává server po přihlášení v `GET /api/v1/config/bootstrap`. Administrátor může zvolit konkrétní exekuční model i konkrétní klíčový slot trezoru (`key_rotation_mode = AUTO | MANUAL`, `pinned_key_slot`) a volitelné přepínání přes `/api/v1/admin/vault/sequence`.
+4. **Konečná úprava výstupu (`UnifiedResponseEvaluator` + ZK):**
+   - Před uložením a vykreslením projde odpověď bránou `GatekeeperG1G6`, vypočítá se vážený harmonický průměr 8D (`AkgeTensorKernel`) a podepíše se řetězcem `OMNIS-ZK-PROOF||...` v `OmnisConfidenceGate`.
+   - Pro `STANDARD_USER` jsou z výstupu odebrány surové technické metatagy (`[TELEMETRY]`, interní metriky pnutí), zatímco `ADMIN_OPERATOR` vidí plnou forenzní telemetrii.
+
+---
+
+### 2.2 Serverová exekuční linka (FastAPI + Server Vault + PostgreSQL 17 Multi-Engine)
+
+```mermaid
+flowchart TD
+    REQ["POST /api/v1/inference/* | /api/v3/omnis/process | /api/omnis/synthesize-5phases"] --> DG1[Gatekeeper G1-G6 Input Validation]
+    DG1 -->|PASS| VAULT["secret_vault (AES-GCM KEK: VAULT_MASTER_KEY) -> LLM Cascade"]
+    VAULT --> P1[Fáze 1: Dekonstrukce & Domény]
+    P1 --> P2[Fáze 2: 8D Křížení & Pákový bod]
+    P2 --> P3["Fáze 3: Win-Win-Win (0.25, 0.30, 0.25, 0.20)"]
+    P3 --> P4[Fáze 4: Konkrétní Artefakt]
+    P4 --> P5["Fáze 5: Harmonický průměr H_w 8D - penalizace + Red-Teaming"]
+    P5 --> RISK[ConsequenceRiskAnalyzer T+1..T+N & Shannon S < 2.08]
+    RISK --> DG2[Gatekeeper G1-G6 Output Validation]
+    DG2 --> SER[_serialize_model Pydantic v2 / dataclass asdict -> JSON]
+    SER --> PG[PostgreSQL 17: pgvector 64D + Apache AGE + zk_audit_ledger]
+```
+
+#### Klíčové serverové komponenty, Fail-Closed Runtime a sjednocení formulek
+- **`backend/config.py`, `backend/database.py` & `alembic/` (Fail-Fast DB + Verzované migrace):**
+  - V produkčním prostředí (`ENV=production`) je přísně zakázán tichý in-memory mock fallback (`_MockSession`, `_NullSessionFactory`, `_SyncMockSession`; včetně fail-closed kontrol v `knowledge_synthesis.py` a `zk_ledger_service.py`). Chybějící `DATABASE_URL`, neplatná produkční tajemství (`validate_production_secrets`) nebo nedostupná PostgreSQL vyvolají okamžitý pád při startu, případně `DatabaseUnavailableError` mapovaný na HTTP `503 Service Unavailable`.
+  - Veškeré DDL změny schématu jsou spravovány verzovaným systémem **Alembic** (`alembic.ini`, `alembic/env.py` pro async SQLAlchemy, `alembic/versions/0001_initial_schema.py` a `alembic/versions/0002_schema_variable_parity.py`) spouštěným deterministicky uvnitř `init_db()` bez tichého polykání migračních chyb.
+- **`backend/main.py`, `Caddyfile` & `docker-compose.yml` (Deterministický `lifespan`, `/livez` & `/readyz`, HTTPS & OWASP hlavičky):**
+  - `lifespan` provádí synchronní `await _initialize_runtime_state(application)` (DB konektivita + Alembic migrace + dešifrování a seed Server Vaultu) ještě **před `yield`**; příznak `app.state.ready = True` se nastaví až po dokončení všech fází.
+  - Sonda `GET /livez` ověřuje pouze běh ASGI procesu (`200 OK`), zatímco `GET /readyz` (používaný v `docker-compose.yml`, `Dockerfile` a při deploy rollbacku) provádí živý dotaz `SELECT 1`, kontroluje příznaky `ready` / `vault_loaded` / `migrations_applied` a vylučuje mock režim — při selhání vrací HTTP `503`.
+  - Middleware `enforce_https_in_production` v `ENV=production` blokuje nešifrovaný HTTP provoz mimo loopback a health sondy (HTTP `403`); `add_owasp_security_headers` společně s `Caddyfile` nastavuje CSP (`default-src 'none'; frame-ancestors 'none'`), `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Strict-Transport-Security`, `Permissions-Policy`, `Cross-Origin-Resource-Policy`, `Cross-Origin-Opener-Policy` a na trasách `/api/auth/`, `/api/admin/`, `/api/v1/admin/` a `/api/user/` vynucuje `Cache-Control: no-store, max-age=0` + `Pragma: no-cache`.
+  - Middleware `CORSMiddleware` povoluje výhradně explicitní `ALLOWED_ORIGINS` (v produkci výchozí `https://omnisbysuseto.duckdns.org`, bez wildcard regexů `*.duckdns.org` / `*.run.app`) s `allow_credentials=False`.
+- **`backend/security/__init__.py` & `backend/security/gateway_guard.py` (Gateway Auth Guard):**
+  - Modul `backend/security/__init__.py` přímo exportuje `AuthenticatedCaller` a `verify_omnis_auth` bez záložního `None` fallbacku (eliminuje `AssertionError` při registraci `POST /api/v1/inference/analyze` v `backend/routers/inference.py`).
+  - `gateway_guard.py` načítá `get_db` líně přes asynchronní závislost `Depends(_get_db_dependency)` a `is_mock_session` uvnitř `_resolve_active_db_user`, čímž bezpečně přerušuje kruhový import s `backend.database`.
+- **`backend/auth_router.py`, `backend/security/auth_utils.py`, `backend/dashboard_router.py` & `backend/auth_strategy.py` (Bezpečný Bootstrap, JWT, WS & Fail-Closed RBAC):**
+  - Odstraněn hardcoded root administrátorský e-mail; veřejná registrace `/api/auth/register` i Google Sign-In `/api/auth/google` zakládají vždy jen neschválené účty `STANDARD_USER` a vyžadují heslo min. **12 znaků**. Všechny veřejné auth endpointy (`/login`, `/register`, `/google`, `/bootstrap-admin`) jsou chráněny sliding-window rate limiterem (`15` pokusů / `60 s` s odpovědí `HTTP 429` + `Retry-After`).
+  - První účet `ADMIN_OPERATOR` se vytváří jednorázově přes `POST /api/auth/bootstrap-admin` s kryptografickým ověřením `ADMIN_BOOTSTRAP_TOKEN` (min. 16 znaků) a volitelného `BOOTSTRAP_ADMIN_EMAIL` přes `hmac.compare_digest`; po aktivaci prvního administrátora se endpoint trvale uzamkne (`HTTP 409 Conflict`).
+  - `create_access_token` / `decode_access_token` přidávají a ověřují claimy `iat`, `jti`, `iss` (`omnis-apex`) a `token_type = "access"`; WebSocket `/api/dashboard/ws/metrics` autentizuje primárně přes `Authorization` hlavičku / `bearer.<jwt>` subprotokol (v produkci zakazuje token v query parametru) a ověřuje `is_active && is_approved` v DB.
+  - Strategie `AdminOperatorStrategy`, `StandardUserStrategy` i `AuditorStrategy` ověřují provozní sekrety fail-closed přes SHA-256 hash (`OMNIS_*_SECRET_HASHES`) bez možnosti obejití.
+- **`backend/security/rate_limit_guard.py`, `backend/remote_config_router.py`, `backend/routers/omnis_v3.py`, `backend/cognitive.py` & `backend/multi_agent_orchestrator.py` (LLM/OCR Limity & Kvóty):**
+  - Endpointy `POST /api/v1/inference/cascade`, `POST /api/v3/omnis/process`, `POST /api/query`, `POST /api/query/stream`, `POST /api/adversarial-review` a `POST /api/multi-agent/deliberate` vynucují striktní Pydantic v2 délkové a typové limity (`backend/schemas/base.py`, `CascadeInferenceRequest` / `HybridOmnisProcessRequest` s `extra="forbid"`, `max_length=16000`), validaci rolí a módů kaskády, whitelist modelů z `model_registry` a `asyncio.wait_for` timeout (`HTTP 504`). Stejná horní omezení vstupů (`max_length`) jsou vynucena i v `backend/epistemic.py` (`DocumentIngestRequest`).
+  - `InferenceRateLimiter` běží jako process-local in-memory limiter v jedno-workerové topologii Gunicorn (`--workers 1 --threads 4`, bez Redis či DB perzistence kvót) a vynucuje per-user (`RATE_LIMIT_REQUESTS_PER_MINUTE=30`) i per-IP sliding-window limity a denní kvóty požadavků, tokenů (`RATE_LIMIT_DAILY_TOKENS=250000`) i odhadovaných nákladů se zápisem `INFERENCE_USAGE` do `AuditLog`. Všechny `HTTP 429` odpovědi (včetně denních kvót) vystavují `X-RateLimit-Limit`, `X-RateLimit-Remaining: 0` a při denních kvótách přesný `Retry-After` do další UTC půlnoci (`[1, 86400]` s).
+  - Endpointy `/api/v1/inference/vision-ocr`, `/api/v1/inference/document-extract`, `/api/query` a `/api/query/stream` ověřují limit velikosti před i po Base64 dekódování (`MAX_UPLOAD_DECODED_BYTES=10485760`, `HTTP 413`), kontrolují magic bytes (JPEG, PNG, WEBP, GIF, PDF, DOCX, UTF-8 text bez SVG/HTML/PE/ELF hlaviček -> `HTTP 415`) a sanitizují názvy souborů.
+- **`backend/vault_config_service.py` & `backend/remote_config_router.py` (Server Vault & Remote Config):**
+  - Centralizuje šifrované klíče poskytovatelů v PostgreSQL 17 tabulce `secret_vault` (obálkové šifrování pomocí `VAULT_MASTER_KEY` v `backend/security/vault_crypto.py`), katalog modelů (`model_registry`), verzované systémové prompty/persony/OCR politiky (`prompt_policies`) a feature flagy / verze APK / kvóty (`runtime_config`).
+  - Administrátorské endpointy `/api/v1/admin/vault/keys*`, `/api/v1/admin/config/{models,prompts,flags}` umožňují živou rotaci klíčů, otestování slotu (`POST .../test`) i změnu promptů bez restartu nebo rekompilace klienta.
+- **`backend/gateway/gatekeeper.py` (`GatekeeperG1G6`):** Dual-Gate kontrola vstupu i výstupu před maticí dopadů. Jakákoli anomálie (`NaN`/`Inf`, nulový vektor, prompt injection, social scoring, neexistující `SYS -> LAW` cesta nebo překročení horního sanity capu Shannonovy entropie $S \ge 2.08$ natů nad $\ln(8) \approx 2.07944$) vyhodí `GatekeeperChainException` a zapíše SHA-256 auditní stopu.
+- **`backend/omnis_pipeline.py` (`phase_5_impact_matrix_and_reflection`):** Výpočet finálního skóre dopadu striktně využívá **AKGE-8D ořezaný vážený harmonický průměr**:
+  $$H_w = \frac{8.0}{\sum_{d=1}^{8} \frac{1.0}{\max(\min(s_d, 1.0), 0.01)}} - p_{\text{red\_team}}$$
+  Tento vzorec garantuje, že kritické selhání jediné dimenze (např. bezpečnostní nebo právní bariéra `0.08`) propíše odpovídající penalizaci do celkového skóre (`0.43` místo maskovaného aritmetického průměru `0.78`).
+- **`backend/engine.py`, `backend/engine_router.py`, `backend/gemini_service.py`:** Všechny vstupní body jednotně používají `await assemble_omnis_cognitive_cycle(...)`, serverový klíčový fond krmený z `secret_vault` a helper `_serialize_model()` (který bezchybně serializuje Pydantic v2 modely i `@dataclass` objekty).
+- **`backend/app/llm_cascade.py`:** Serverová LLM kaskáda (`groq` → `gemini` → `openrouter`) s vlastním `ProviderCircuitBreaker` (`CLOSED`/`OPEN`/`HALF-OPEN`, `Retry-After` `[5, 300]` s).
+- **`backend/db/init.sql` & `backend/app/db_engine.py`:** PostgreSQL 17 s `pgvector` 64D HNSW (`m = 16, ef_construction = 128`), `Apache AGE` grafem `omnis_causal_graph` s korektními oprávněními ke schématu `ag_catalog` a dynamickému grafovému namespace pro `omnis_app_rw` (lock-free `CsrGraphSnapshot` + `LISTEN omnis_graph_invalidated`), `retraction_watch_blacklist`, append-only `zk_audit_ledger` (`pg_advisory_xact_lock` + anti-UPDATE/DELETE/TRUNCATE triggery pro `omnis_audit_append`) a `ElectricSQL 1.8.1` replikační publikací `electric_publication_default` (`max_slot_wal_keep_size=2GB`).
+
+---
+
+## 🔄 ČÁST III: KOMPLETNÍ ANALÝZA A KONSOLIDACE GITHUB ACTIONS WORKFLOWS
+
+Historické duplicitní pipelines v `.github/workflows/` byly sloučeny do **2 produkčních workflow** pro jedinou autoritativní cestu QA a nasazení:
+
+1. **`.github/workflows/production-ci-cd.yml`** — *O.M.N.I.S. APEX v4.5.0-GA Production CI/CD*:
+   - **`backend-security-and-quality-gate`** (`ubuntu-latest`, Python 3.11): `py_compile` (`backend scripts alembic tests`), `ruff check backend/ scripts/ tests/`, `bandit -ll`, `radon cc --max B`, `./scripts/pre_deletion_gate.sh`, `./scripts/verify_and_clean_legacy.sh --verify-only`, `pytest backend/ tests/ --cov=backend --cov-branch --cov-fail-under=80`, `verify_quality_gate.py`.
+   - **`android-detekt-and-unit-tests`** (JDK 17 Temurin, Android SDK): Kotlin statická analýza Detekt + `:app:testDebugUnitTest --no-daemon --stacktrace`.
+   - **`android-release-build-and-checksums`**: Vynucení podpisového keystore na produkčních tazích (`refs/tags/v*`) a větvích (`refs/heads/release/*`) — při chybějících sekretech job okamžitě selže (`exit 1`); mimo release větve povolen pouze neprodukční build `UNSIGNED_DEBUG_ONLY` s prefixem artefaktů `UNSIGNED-DEBUG-`. Generuje `SIGNING_STATUS.txt` a `SHA256SUMS.txt`.
+   - **`sonarcloud-quality-gate`**: Podmíněná analýza při vyplněném `SONAR_TOKEN`.
+2. **`.github/workflows/deploy.yml`** — *Deploy Production Android Release & Sovereign Stack*:
+   - **`verify_gates_and_release`**: Spustí `pre_deletion_gate.sh`, `verify_and_clean_legacy.sh --verify-only`, `:app:testDebugUnitTest`, vynutí podpisový keystore (`UNSIGNED-DEBUG-` je povolen pouze při ručním `workflow_dispatch` s `allow_unsigned_debug=true` a nikdy nepublikuje Release), sestaví Release AAB/APK mířící na `OMNIS_BACKEND_URL` (výchozí `https://omnisbysuseto.duckdns.org`) a výhradně pro podepsané tagy `v*.*.*` (`OMNIS_SIGNING_STATUS == 'SIGNED'`) publikuje GitHub Release.
+   - **`deploy_to_oci_ampere`**: Při tagu `v*.*.*` nebo volbě `deploy_oci_backend: true` (s nastaveným `OCI_VM_HOST`) provede deterministický `git fetch --tags --force origin && git checkout --force "${TARGET_SHA}"` v `/opt/omnis`, sestaví stack a ověří až 24 pokusy návratový kód `HTTP 200` na `http://127.0.0.1:8000/readyz` včetně automatického rollbacku na `PREV_SHA` při selhání.
+3. **Supply-Chain SHA Pinning & Dependabot (`.github/dependabot.yml`):**
+   - Všechny GitHub Actions v obou workflows jsou připnuty k ověřeným 40znakým commit SHA a jejich týdenní aktualizace pro ekosystém `github-actions` spravuje `.github/dependabot.yml`.
+
+---
+
+## 📂 ČÁST IV: TOPOLOGICKÝ VAULT INDEX (`_OMNIS_VAULT/`) A INTEGRITA MAPY
+
+Veškeré ontologické registry, matice dopadů, referenční orchestrátor a záznamy o vadách a opravách jsou vedeny v `_OMNIS_VAULT/` pod kontrolou deterministických SHA-256 kontrolních součtů ověřovaných skriptem `./scripts/pre_deletion_gate.sh`:
+
+- `_OMNIS_VAULT/00_OMNIS_MASTER_INDEX.md` — Hlavní index závislostí a SHA-256 otisků
+- `_OMNIS_VAULT/00_TOPOLOGY_GRAPH.json` — Strojově čitelný topologický graf (`topology_version = "4.5.0-GA"`, `room_schema_version = 19`, 26 `OmnisTab` tras, 2 CI workflows, Zero-Secret + Server Vault)
+- `_OMNIS_VAULT/01_EPISTEMIC_PLANE/entities_registry.json` (`NODE-EPI-001`) — Domény, RBAC entity a inventář tabulek PostgreSQL 17 včetně Server Vaultu
+- `_OMNIS_VAULT/02_SYNTHETIC_PLANE/apex_impact_matrices.json` (`NODE-SYN-001`)
+- `_OMNIS_VAULT/03_PRAXEOLOGICAL_PLANE/code_artifacts/OmnisOrchestrator.kt` (`NODE-PRX-001`)
+- `_OMNIS_VAULT/04_AUDIT_AND_REMEDIATION/defect_registry.md` (`ERR-001`..`ERR-012`)
+- `_OMNIS_VAULT/04_AUDIT_AND_REMEDIATION/remediation_blueprints.md` (`FIX-001`..`FIX-005`)
+- `_OMNIS_VAULT/04_AUDIT_AND_REMEDIATION/impact_verifications.md` (`IMP-001`..`IMP-010`)
+- `_OMNIS_VAULT/04_AUDIT_AND_REMEDIATION/execution_roadmap.md` (`STEP-001`..`STEP-012`)
+
+---
+
+## 🛡️ ČÁST V: ARCHITEKTONICKÁ MATICE VYTVRZENÍ (`[FIX-01]`–`[FIX-12]`) A TESTOVACÍ SADA (`tests/`)
+
+| Uzel | Rozsah | Ověřená implementace |
+| :--- | :--- | :--- |
+| **`[FIX-01]`** | `backend/database.py`, `backend/config.py`, `backend/main.py` | Zákaz `_MockSession`, `_NullSessionFactory` a `_SyncMockSession` při `ENV=production`; `DatabaseUnavailableError` -> HTTP `503`. |
+| **`[FIX-02]`** | `backend/db/init.sql` | Odstranění neplatných `GRANT` na neexistující PG schema; oprávnění nad `ag_catalog` a dynamickým grafovým namespace pro `omnis_app_rw`. |
+| **`[FIX-03]`** | `backend/main.py`, `backend/config.py` | Explicitní `ALLOWED_ORIGINS` (výchozí `https://omnisbysuseto.duckdns.org`), zrušení wildcard regexů, `allow_credentials=False`. |
+| **`[FIX-04]`** | `backend/security/rate_limit_guard.py`, `backend/main.py`, `backend/remote_config_router.py` | `CascadeInferenceRequest` (`extra="forbid"`), whitelist modelů, magic-bytes & Base64 limit (`413`/`415`), timeout `504`, sliding-window rate limit + denní kvóty (`429`). |
+| **`[FIX-05]`** | `backend/main.py` | Synchronní `await _initialize_runtime_state(application)` pro DB, Alembic a Vault před `yield`; fail-fast v produkci. |
+| **`[FIX-06]`** | `backend/main.py`, `docker-compose.yml`, `Dockerfile`, `Caddyfile`, `scripts/*` | Oddělení `/livez` (200) a `/readyz` (`SELECT 1` + migrace + Vault + zákaz mocku -> 200/503). |
+| **`[FIX-07]`** | `.github/workflows/production-ci-cd.yml`, `.github/workflows/deploy.yml`, `scripts/release_v4_5_0.sh` | Povinné podepisování release tagů a větví (`exit 1` bez keystore); mimo release pouze `UNSIGNED_DEBUG_ONLY` / `UNSIGNED-DEBUG-`. |
+| **`[FIX-08]`** | `.github/workflows/deploy.yml` | Deterministický checkout `TARGET_SHA` a ověření `HTTP 200 /readyz` s automatickým rollbackem na `PREV_SHA`. |
+| **`[FIX-09]`** | `backend/auth_router.py`, `backend/auth_strategy.py`, `backend/config.py` | Zrušení hardcoded admin e-mailu, 12znakové min. heslo, jednorázový `POST /api/auth/bootstrap-admin` (HTTP 409 lock), fail-closed SHA-256 strategie. |
+| **`[FIX-10]`** | `alembic.ini`, `alembic/env.py`, `alembic/versions/0001_initial_schema.py`, `0002_schema_variable_parity.py`, `backend/database.py` | Verzované migrace Alembic (včetně 1:1 parity sloupců `messages`, `omnis_messages`, GIN a PG typů) spouštěné deterministicky v `init_db()`. |
+| **`[FIX-11]`** | `conftest.py`, `tests/test_*.py`, `backend/tests/test_*.py`, `app/src/test/java/com/example/**` | Izolovaná pytest/unittest sada (`test_prod_db_failfast.py`, `test_cors_policy.py`, `test_auth_and_bootstrap.py`, `test_payload_limits_and_ratelimit.py`, `test_schema_variable_parity.py`, `test_security_and_db_audit.py`) + Android/Robolectric testy (`HttpResponseTelemetryParserTest`, `OmnisCircuitBreakerTelemetryTest`, `ReadinessProbeRepositoryTest`, `ChatStatusBannerTest`, `ProductionAuditHardeningTest`). |
+| **`[FIX-12]`** | `.github/workflows/*.yml`, `.github/dependabot.yml` | Všechny akce připnuty na ověřené 40znaké commit SHA a týdenní aktualizace přes `.github/dependabot.yml`. |
+| **Parita Android telemetrie & UX** | `HttpResponseTelemetry.kt`, `OmnisCircuitBreaker.kt`, `ResilienceManager.kt`, `ReadinessProbeRepository.kt`, `OmnisGeminiClient.kt`, `OmnisSyncRepository.kt`, `OmnisApiGatewayClient.kt`, `OmnisViewModel.kt`, `ChatStatusBanner.kt`, `SyncStatusComponent.kt`, `DbHealthSection.kt`, `CoreTelemetryHubView.kt`, `rate_limit_guard.py` | Sdílený 1s odpočet `HTTP 429 Retry-After` (`failureThreshold = 2`, `cooldown = 15 s`), čestné `X-RateLimit-*` hlavičky, `GET /readyz` sonda (`404 -> /healthz` fallback bez klamných metrik), `ADMIN_OPERATOR` override dialog, `48.dp` dotykové cíle, HTTPS `network_security_config.xml` + `requireSecureBackendUrl` a přesný UTC-půlnoční `Retry-After` pro denní kvóty v jedno-workerovém režimu. |
+| **Testovací provoz & Go/No-Go** | `TEST_OPERATION_PROTOCOL.md` | Provozní protokol testovacího provozu (`[ROLE-01]`–`[ROLE-06]`), E2E kouřové testy na OCI, prahy monitoringu, rollback spouštěče a Go/No-Go kontrolní matice. |
+

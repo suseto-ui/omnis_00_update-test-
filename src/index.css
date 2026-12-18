@@ -1,0 +1,57 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+
+  --color-omnis-bg: #050505;
+  --color-omnis-canvas: #0B0F19;
+  --color-omnis-panel: #121212;
+  --color-omnis-surface: #131B2E;
+  --color-omnis-card: #1E293B;
+  --color-omnis-border: #2A2A2A;
+  --color-omnis-border-muted: #233048;
+
+  --color-omnis-cyan: #00E5FF;
+  --color-omnis-violet: #818CF8;
+  --color-omnis-magenta: #FF00FF;
+  --color-omnis-emerald: #00FF80;
+  --color-omnis-emerald-soft: #10B981;
+  --color-omnis-amber: #FBBF24;
+  --color-omnis-red: #EF4444;
+  --color-omnis-muted: #94A3B8;
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    min-height: 100%;
+    background-color: #050505;
+    color: #F8FAFC;
+    font-family: var(--font-sans);
+  }
+
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+/* Custom sleek cyber scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: #050505;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #233048;
+  border-radius: 3px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #00E5FF80;
+}
