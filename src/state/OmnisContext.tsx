@@ -482,6 +482,7 @@ interface OmnisContextValue {
   isAnalyzingTelemetry: boolean;
   telemetryAnalysis: TelemetryAnalysisResponse | null;
   analyzeTelemetryEvent: (event: TelemetryEvent) => Promise<void>;
+  clearTelemetryAnalysis: () => void;
 
   ledger: ZkLedgerEntry[];
   outbox: SyncOutboxItem[];
@@ -1160,6 +1161,7 @@ export const OmnisProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       const selected = state.records.filter((r) => recordIds.includes(r.id));
       if (selected.length < 2) return;
       setIsComparing(true);
+      setComparisonResult(null);
       try {
         const res = await compareRecordsInference(
           { records: selected, language: state.language, model: activeModel },
@@ -1181,6 +1183,7 @@ export const OmnisProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     async (thesis: string): Promise<DialecticSynthesis | null> => {
       const clean = thesis.trim();
       if (!clean) return null;
+      const isEn = state.language === 'EN';
       setIsDialecticRunning(true);
       try {
         const data = await runDialecticInference(
@@ -1190,10 +1193,9 @@ export const OmnisProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         const synthesis: DialecticSynthesis = {
           id: `ds-${Date.now()}`,
           coreThesis: clean,
-          antithesisSummary:
-            state.language === 'EN'
-              ? 'Tension between autonomous architectural throughput and strict EU AI Act / NIS2 risk ceilings.'
-              : 'Napětí mezi maximalizací autonomního výkonu Architekta a regulačními limity Regulátora a Skeptika.',
+          antithesisSummary: isEn
+            ? 'Tension between autonomous architectural throughput and strict EU AI Act / NIS2 risk ceilings.'
+            : 'Napětí mezi maximalizací autonomního výkonu Architekta a regulačními limity Regulátora a Skeptika.',
           synthesizedResolution: data.final_validated_decision,
           systemicResilienceScore: data.systemic_resilience,
           epistemicUncertainty: data.epistemic_uncertainty,
@@ -1201,42 +1203,64 @@ export const OmnisProvider: React.FC<{ children: React.ReactNode }> = ({ childre
           perspectives: [
             {
               agentName: 'Architekt (Arch-Omega)',
-              roleTitle: state.language === 'EN' ? 'Cognitive Architecture & 8D Design' : 'Kognitivní Architektura & 8D Návrh',
+              roleTitle: isEn ? 'Cognitive Architecture & 8D Design' : 'Kognitivní Architektura & 8D Návrh',
               viewpoint: data.architekt_viewpoint,
               divergenceScore: data.architekt_divergence,
               epistemicConfidence: 0.92,
-              keyCounterpoints: ['1. řád: Optimalizace 8D tenzorového toku a propustnosti.'],
+              keyCounterpoints: [
+                isEn
+                  ? '1st order: 8D tensor flow and throughput optimization.'
+                  : '1. řád: Optimalizace 8D tenzorového toku a propustnosti.',
+              ],
             },
             {
               agentName: 'Skeptik (Skept-Beta)',
-              roleTitle: state.language === 'EN' ? 'Antithesis & Black Swans' : 'Antiteze, Zranitelnosti & Černé Labutě',
+              roleTitle: isEn ? 'Antithesis & Black Swans' : 'Antiteze, Zranitelnosti & Černé Labutě',
               viewpoint: data.skeptik_viewpoint,
               divergenceScore: data.skeptik_divergence,
               epistemicConfidence: 0.88,
-              keyCounterpoints: ['2. a 3. řád: Sekundární kaskády a perkolace selhání.'],
+              keyCounterpoints: [
+                isEn
+                  ? '2nd & 3rd order: Secondary cascades and failure percolation.'
+                  : '2. a 3. řád: Sekundární kaskády a perkolace selhání.',
+              ],
             },
             {
-              agentName: 'Regulátor (Regul-Gamma)',
-              roleTitle: state.language === 'EN' ? 'Normative Audit & Gates G1–G6' : 'Normativní Audit & Brány G1–G6',
+              agentName: isEn ? 'Regulator (Regul-Gamma)' : 'Regulátor (Regul-Gamma)',
+              roleTitle: isEn ? 'Normative Audit & Gates G1–G6' : 'Normativní Audit & Brány G1–G6',
               viewpoint: data.regulator_viewpoint,
               divergenceScore: data.regulator_divergence,
               epistemicConfidence: 0.95,
-              keyCounterpoints: ['EU AI Act čl. 14 lidský dohled & NIS2 čl. 21.'],
+              keyCounterpoints: [
+                isEn
+                  ? 'EU AI Act Art. 14 human oversight & NIS2 Art. 21.'
+                  : 'EU AI Act čl. 14 lidský dohled & NIS2 čl. 21.',
+              ],
             },
             {
-              agentName: 'Inženýr (Engine-Delta)',
-              roleTitle: state.language === 'EN' ? 'Antifragile Execution' : 'Antifragilní Exekuce',
+              agentName: isEn ? 'Engineer (Engine-Delta)' : 'Inženýr (Engine-Delta)',
+              roleTitle: isEn ? 'Antifragile Execution' : 'Antifragilní Exekuce',
               viewpoint: data.inzener_viewpoint,
               divergenceScore: data.inzener_divergence,
               epistemicConfidence: 0.93,
-              keyCounterpoints: ['Deterministická stabilita bez tichých výjimek.'],
+              keyCounterpoints: [
+                isEn
+                  ? 'Deterministic stability without silent exceptions.'
+                  : 'Deterministická stabilita bez tichých výjimek.',
+              ],
             },
           ],
-          actionableGuidelines: [
-            'Aplikovat 6-úrovňový Refusal Ladder (G1–G6) před inferencí.',
-            'Kontrolovat Shannonovu entropii S < 2.08 natů na všech 8 dimenzích.',
-            'Zapsat rozhodnutí do hashového řetězce ZK Audit Ledger.',
-          ],
+          actionableGuidelines: isEn
+            ? [
+                'Apply 6-level Refusal Ladder (G1–G6) before inference.',
+                'Enforce Shannon entropy S < 2.08 nats across all 8 dimensions.',
+                'Record decision into the ZK Audit Ledger hash chain.',
+              ]
+            : [
+                'Aplikovat 6-úrovňový Refusal Ladder (G1–G6) před inferencí.',
+                'Kontrolovat Shannonovu entropii S < 2.08 natů na všech 8 dimenzích.',
+                'Zapsat rozhodnutí do hashového řetězce ZK Audit Ledger.',
+              ],
           timestamp: Date.now(),
         };
         setDialecticHistory((prev) => [synthesis, ...prev]);
@@ -1247,16 +1271,21 @@ export const OmnisProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         const fallback: DialecticSynthesis = {
           id: `ds-err-${Date.now()}`,
           coreThesis: clean,
-          antithesisSummary:
-            state.language === 'EN'
-              ? 'Deliberation paused in standby without synthetic local fabrication.'
-              : 'Deliberace pozastavena v pohotovostním režimu bez falešné lokální syntézy.',
-          synthesizedResolution: `Proxy /api/inference/dialectic nedostupná: ${msg}`,
+          antithesisSummary: isEn
+            ? 'Deliberation paused in standby without synthetic local fabrication.'
+            : 'Deliberace pozastavena v pohotovostním režimu bez falešné lokální syntézy.',
+          synthesizedResolution: isEn
+            ? `Dialectic proxy /api/inference/dialectic is currently unavailable: ${msg}`
+            : `Proxy /api/inference/dialectic je momentálně nedostupná: ${msg}`,
           systemicResilienceScore: 0,
           epistemicUncertainty: 1,
           consensusIndex: 0,
           perspectives: [],
-          actionableGuidelines: ['Zkontrolujte GEMINI_API_KEY a stav jističe v Admin Hubu a spusťte debatu znovu.'],
+          actionableGuidelines: [
+            isEn
+              ? 'Check GEMINI_API_KEY and circuit breaker state in Admin Hub, then retry.'
+              : 'Zkontrolujte GEMINI_API_KEY a stav jističe v Admin Hubu a spusťte debatu znovu.',
+          ],
           timestamp: Date.now(),
           proxyUnavailable: true,
         };
@@ -1369,8 +1398,18 @@ export const OmnisProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   }, []);
 
   const exportArtifact = useCallback((artifact: OmnisArtifact) => {
-    const safeName = artifact.title.toLowerCase().replace(/[^a-z0-9]+/g, '-');
-    downloadTextFile(`${safeName || 'artifact'}.md`, `# ${artifact.title}\n\nType: ${artifact.type} · Domain: ${artifact.domain} · Hash: ${artifact.hash}\n\n${artifact.content}`);
+    const safeName = artifact.title
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '');
+    downloadTextFile(
+      `${safeName || 'artifact'}.md`,
+      `# ${artifact.title}\n\n- **Type:** ${artifact.type}\n- **Domain:** ${artifact.domain}\n- **Created:** ${new Date(
+        artifact.createdAt
+      ).toISOString()}\n- **Hash:** \`${artifact.hash}\`\n\n---\n\n${artifact.content}\n`
+    );
   }, []);
 
   const activeThreadRecords = useMemo(
@@ -1382,33 +1421,73 @@ export const OmnisProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     const thread = state.threads.find((t) => t.id === state.activeThreadId);
     const lines = [
       `# O.M.N.I.S. Thread Export — ${thread?.title || state.activeThreadId}`,
-      `Operator: ${state.profile?.username || 'anonymous'} · Exported: ${new Date().toISOString()}`,
+      `Operator: ${state.profile?.username || 'anonymous'} · Model: ${activeModel} · Exported: ${new Date().toISOString()}`,
       '',
-      ...activeThreadRecords.map(
-        (r) =>
-          `## ${r.role === 'user' ? 'Operator' : 'O.M.N.I.S. Engine'} (${r.domain}, H_w=${(r.compositeScore * 100).toFixed(1)}%)\n\n${r.content}\n`
-      ),
+      ...(activeThreadRecords.length === 0
+        ? ['*(No records in this thread)*']
+        : activeThreadRecords.map((r) => {
+            const vec = `SYS=${Math.round(r.valSys * 100)}%, ECON=${Math.round(r.valEcon * 100)}%, PSYCH=${Math.round(
+              r.valPsych * 100
+            )}%, ECO=${Math.round(r.valEco * 100)}%, LAW=${Math.round(r.valLaw * 100)}%, SEC=${Math.round(
+              r.valSec * 100
+            )}%, PHYS=${Math.round(r.valPhys * 100)}%, SOC=${Math.round(r.valSoc * 100)}%`;
+            const metaParts = [
+              new Date(r.timestamp).toISOString(),
+              `Domain: ${r.domain}`,
+              `H_w: ${(r.compositeScore * 100).toFixed(1)}%`,
+              r.modelUsed ? `Model: ${r.modelUsed}` : null,
+              r.latencyMs ? `${r.latencyMs} ms` : null,
+            ]
+              .filter(Boolean)
+              .join(' · ');
+            const blocks = [
+              `## ${r.role === 'user' ? 'Operator' : 'O.M.N.I.S. Engine'}`,
+              `_${metaParts}_`,
+              '',
+              r.content,
+            ];
+            if (r.role === 'assistant') {
+              blocks.push('', `**8D Vector:** \`${vec}\``);
+            }
+            if (r.cognitiveProcess) {
+              blocks.push('', `<details><summary>Cognitive Reasoning Trace</summary>\n\n\`\`\`text\n${r.cognitiveProcess}\n\`\`\`\n</details>`);
+            }
+            if (r.zkCommitmentHash) {
+              blocks.push('', `ZK-SHA256: \`${r.zkCommitmentHash}\``);
+            }
+            blocks.push('', '---', '');
+            return blocks.join('\n');
+          })),
     ];
     downloadTextFile(`omnis-thread-${state.activeThreadId}.md`, lines.join('\n'));
     pushToast('success', state.language === 'EN' ? 'Markdown exported.' : 'Vlákno exportováno do Markdownu.');
-  }, [activeThreadRecords, pushToast, state.activeThreadId, state.language, state.profile?.username, state.threads]);
+  }, [activeModel, activeThreadRecords, pushToast, state.activeThreadId, state.language, state.profile?.username, state.threads]);
 
   const exportCertifiedAuditReport = useCallback(() => {
     const lines = [
       '# O.M.N.I.S. APEX v4.5.0-GA — Certified NIS2 / EU AI Act Audit Report',
-      `Operator: ${state.profile?.username || 'admin'} · Generated: ${new Date().toISOString()}`,
+      `Operator: ${state.profile?.username || 'admin'} · Active Model: ${activeModel} · Generated: ${new Date().toISOString()}`,
       '',
       '## 1. ZK Audit Ledger Chain',
-      ...state.ledger.map(
-        (l) => `- #${l.index} [${l.tier}] R_sys=${l.rSystemic.toFixed(4)} | Hash=${l.commitmentHash} | Prev=${l.prevHash}`
-      ),
+      ...(state.ledger.length === 0
+        ? ['- *(No ledger entries recorded)*']
+        : state.ledger.map(
+            (l) =>
+              `- #${l.index} (${new Date(l.timestamp).toISOString()}) [${l.tier}] R_sys=${l.rSystemic.toFixed(
+                4
+              )} | Hash=\`${l.commitmentHash}\` | Prev=\`${l.prevHash}\``
+          )),
       '',
-      '## 2. Telemetry Events',
-      ...state.telemetry.slice(0, 40).map((t) => `- [${t.type}] ${t.component}: ${t.message}`),
+      '## 2. Telemetry Events (latest 40)',
+      ...(state.telemetry.length === 0
+        ? ['- *(No telemetry events recorded)*']
+        : state.telemetry
+            .slice(0, 40)
+            .map((t) => `- [${new Date(t.timestamp).toISOString()}] [${t.type}] ${t.component}: ${t.message}`)),
     ];
     downloadTextFile(`omnis-certified-audit-${Date.now()}.md`, lines.join('\n'));
     pushToast('success', state.language === 'EN' ? 'Certified audit exported.' : 'Certifikovaný audit exportován.');
-  }, [pushToast, state.language, state.ledger, state.profile?.username, state.telemetry]);
+  }, [activeModel, pushToast, state.language, state.ledger, state.profile?.username, state.telemetry]);
 
   const analyzeTelemetryEvent = useCallback(
     async (event: TelemetryEvent) => {
@@ -1616,6 +1695,7 @@ export const OmnisProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     isAnalyzingTelemetry,
     telemetryAnalysis,
     analyzeTelemetryEvent,
+    clearTelemetryAnalysis: () => setTelemetryAnalysis(null),
 
     ledger: state.ledger,
     outbox: state.outbox,

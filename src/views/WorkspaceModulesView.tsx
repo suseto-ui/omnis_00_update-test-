@@ -22,6 +22,7 @@ import {
   runCausalSimulation,
 } from '../engine/akgeKernel';
 import { useOmnis } from '../state/OmnisContext';
+import { MarkdownOutput } from '../components/MarkdownOutput';
 import type { ArtifactType, DomainKey } from '../types/omnis';
 
 export const GoalsTrackerView: React.FC = () => {
@@ -272,41 +273,49 @@ export const ArtifactsGalleryView: React.FC = () => {
         </button>
       </form>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        {filtered.map((art) => (
-          <article key={art.id} className="border border-[#2A2A2A] bg-[#121212] rounded-xl p-5 space-y-3">
-            <div className="flex items-start justify-between gap-2">
-              <div>
-                <h2 className="text-base font-semibold text-white">{art.title}</h2>
-                <div className="text-xs font-mono text-slate-400 tabular-nums mt-0.5">
-                  {art.type} · {art.domain} · {art.hash}
+      {filtered.length === 0 ? (
+        <div className="border border-[#2A2A2A] bg-[#121212] rounded-xl p-10 text-center text-xs text-slate-400">
+          {isEn
+            ? 'No artifacts match this filter yet. Create one above or save directly from Cognitive Chat.'
+            : 'V této kategorii zatím nejsou žádné artefakty. Vytvořte nový výše nebo uložte odpověď v Chatu.'}
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          {filtered.map((art) => (
+            <article key={art.id} className="border border-[#2A2A2A] bg-[#121212] rounded-xl p-5 space-y-3">
+              <div className="flex items-start justify-between gap-2">
+                <div>
+                  <h2 className="text-base font-semibold text-white">{art.title}</h2>
+                  <div className="text-xs font-mono text-slate-400 tabular-nums mt-0.5">
+                    {art.type} · {art.domain} · {art.hash}
+                  </div>
+                </div>
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => exportArtifact(art)}
+                    className="p-1.5 border border-[#2A2A2A] text-slate-300 hover:text-[#00E5FF] rounded-md"
+                    title="Download Markdown"
+                  >
+                    <Download className="w-3.5 h-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => deleteArtifact(art.id)}
+                    className="p-1.5 border border-[#2A2A2A] text-slate-400 hover:text-red-400 rounded-md"
+                    title="Delete"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
                 </div>
               </div>
-              <div className="flex items-center gap-1.5">
-                <button
-                  type="button"
-                  onClick={() => exportArtifact(art)}
-                  className="p-1.5 border border-[#2A2A2A] text-slate-300 hover:text-[#00E5FF] rounded-md"
-                  title="Download Markdown"
-                >
-                  <Download className="w-3.5 h-3.5" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => deleteArtifact(art.id)}
-                  className="p-1.5 border border-[#2A2A2A] text-slate-400 hover:text-red-400 rounded-md"
-                  title="Delete"
-                >
-                  <Trash2 className="w-3.5 h-3.5" />
-                </button>
+              <div className="p-3 bg-[#050505] border border-[#2A2A2A] rounded-lg max-h-56 overflow-y-auto">
+                <MarkdownOutput content={art.content} className="text-xs text-slate-200" />
               </div>
-            </div>
-            <pre className="p-3 bg-[#050505] border border-[#2A2A2A] rounded-lg text-xs font-mono text-slate-300 whitespace-pre-wrap max-h-48 overflow-y-auto">
-              {art.content}
-            </pre>
-          </article>
-        ))}
-      </div>
+            </article>
+          ))}
+        </div>
+      )}
     </div>
   );
 };
@@ -404,38 +413,44 @@ export const SemanticMemoryView: React.FC = () => {
         </button>
       </form>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        {memoryFragments.map((frag) => (
-          <div key={frag.id} className="border border-[#2A2A2A] bg-[#121212] rounded-xl p-5 space-y-3">
-            <div className="flex items-start justify-between gap-2">
-              <div>
-                <h2 className="text-sm font-semibold text-white">{frag.title}</h2>
-                <div className="text-xs font-mono text-slate-400">
-                  {frag.domain} · {frag.consolidated ? 'CONSOLIDATED' : 'EPISODIC'}
+      {memoryFragments.length === 0 ? (
+        <div className="border border-[#2A2A2A] bg-[#121212] rounded-xl p-8 text-center text-xs text-slate-400">
+          {isEn ? 'No semantic memory fragments saved yet.' : 'Zatím nejsou uloženy žádné sémantické fragmenty.'}
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          {memoryFragments.map((frag) => (
+            <div key={frag.id} className="border border-[#2A2A2A] bg-[#121212] rounded-xl p-5 space-y-3">
+              <div className="flex items-start justify-between gap-2">
+                <div>
+                  <h2 className="text-sm font-semibold text-white">{frag.title}</h2>
+                  <div className="text-xs font-mono text-slate-400">
+                    {frag.domain} · {frag.consolidated ? 'CONSOLIDATED' : 'EPISODIC'}
+                  </div>
                 </div>
+                <button
+                  type="button"
+                  onClick={() => deleteMemoryFragment(frag.id)}
+                  className="text-slate-500 hover:text-red-400"
+                >
+                  <Trash2 className="w-4 h-4" />
+                </button>
               </div>
+              <p className="text-xs text-slate-300 leading-relaxed">{frag.summary}</p>
               <button
                 type="button"
-                onClick={() => deleteMemoryFragment(frag.id)}
-                className="text-slate-500 hover:text-red-400"
+                onClick={() => {
+                  setActiveTab('CHAT');
+                  void sendQuery(`Injektovat sémantický kontext paměti [${frag.title}]: ${frag.summary}`, true);
+                }}
+                className="text-xs text-[#00E5FF] hover:underline"
               >
-                <Trash2 className="w-4 h-4" />
+                {isEn ? 'Inject into Chat →' : 'Injektovat do Chatu →'}
               </button>
             </div>
-            <p className="text-xs text-slate-300 leading-relaxed">{frag.summary}</p>
-            <button
-              type="button"
-              onClick={() => {
-                setActiveTab('CHAT');
-                void sendQuery(`Injektovat sémantický kontext paměti [${frag.title}]: ${frag.summary}`, true);
-              }}
-              className="text-xs text-[#00E5FF] hover:underline"
-            >
-              {isEn ? 'Inject into Chat →' : 'Injektovat do Chatu →'}
-            </button>
-          </div>
-        ))}
-      </div>
+          ))}
+        </div>
+      )}
 
       {/* Record Search & Jump-to-Context */}
       <div className="border border-[#2A2A2A] bg-[#121212] rounded-xl p-5 space-y-4">
@@ -452,25 +467,31 @@ export const SemanticMemoryView: React.FC = () => {
           />
         </div>
         <div className="divide-y divide-[#2A2A2A]">
-          {filteredRecords.slice(0, 8).map((rec) => (
-            <button
-              key={rec.id}
-              type="button"
-              onClick={() => {
-                selectThread(rec.threadId);
-                setActiveTab('CHAT');
-              }}
-              className="w-full py-3 px-2 text-left hover:bg-[#131B2E]/50 rounded-lg flex items-center justify-between gap-4"
-            >
-              <div className="min-w-0">
-                <div className="text-xs font-mono text-slate-400">
-                  {rec.role.toUpperCase()} · {rec.domain} · H_w {(rec.compositeScore * 100).toFixed(1)}%
+          {filteredRecords.length === 0 ? (
+            <div className="py-6 text-center text-xs text-slate-400">
+              {isEn ? 'No matching cognitive records found.' : 'Nenalezeny žádné odpovídající záznamy.'}
+            </div>
+          ) : (
+            filteredRecords.slice(0, 8).map((rec) => (
+              <button
+                key={rec.id}
+                type="button"
+                onClick={() => {
+                  selectThread(rec.threadId);
+                  setActiveTab('CHAT');
+                }}
+                className="w-full py-3 px-2 text-left hover:bg-[#131B2E]/50 rounded-lg flex items-center justify-between gap-4"
+              >
+                <div className="min-w-0">
+                  <div className="text-xs font-mono text-slate-400">
+                    {rec.role.toUpperCase()} · {rec.domain} · H_w {(rec.compositeScore * 100).toFixed(1)}%
+                  </div>
+                  <div className="text-xs text-slate-200 truncate mt-0.5">{rec.content}</div>
                 </div>
-                <div className="text-xs text-slate-200 truncate mt-0.5">{rec.content}</div>
-              </div>
-              <span className="text-xs font-mono text-[#00E5FF] shrink-0">Open →</span>
-            </button>
-          ))}
+                <span className="text-xs font-mono text-[#00E5FF] shrink-0">Open →</span>
+              </button>
+            ))
+          )}
         </div>
       </div>
     </div>
@@ -487,20 +508,20 @@ export const ScenarioPlannerView: React.FC = () => {
       {
         id: 'baseline',
         name: isEn ? 'Baseline Equilibrium' : 'Výchozí rovnováha',
-        sim: runCausalSimulation(latest, {}),
+        sim: runCausalSimulation(latest, {}, undefined, language),
       },
       {
         id: 'resilient',
         name: isEn ? 'NIS2 & Green Optimization' : 'NIS2 & Zelená optimalizace',
-        sim: runCausalSimulation(latest, { LAW: 0.96, SEC: 0.94, ECO: 0.88 }),
+        sim: runCausalSimulation(latest, { LAW: 0.96, SEC: 0.94, ECO: 0.88 }, undefined, language),
       },
       {
         id: 'shock',
         name: isEn ? 'Adversarial Latency & Cyber Shock' : 'Adversariální šok (SEC=0.22)',
-        sim: runCausalSimulation(latest, { SEC: 0.22, ECON: 0.35 }),
+        sim: runCausalSimulation(latest, { SEC: 0.22, ECON: 0.35 }, undefined, language),
       },
     ],
-    [isEn, latest]
+    [isEn, language, latest]
   );
 
   return (
@@ -865,8 +886,13 @@ export const SyncLogsAndCoreView: React.FC<{ mode: 'SYNC' | 'CORE' }> = ({ mode 
           {mode === 'SYNC' ? `Outbox Items (${outbox.length})` : `Recent Telemetry Events (${telemetry.length})`}
         </div>
         <div className="divide-y divide-[#2A2A2A] text-xs font-mono">
-          {mode === 'SYNC'
-            ? outbox.map((item) => (
+          {mode === 'SYNC' ? (
+            outbox.length === 0 ? (
+              <div className="px-5 py-6 text-center text-slate-400">
+                {isEn ? 'Sync outbox queue is empty.' : 'Synchronizační fronta Outbox je prázdná.'}
+              </div>
+            ) : (
+              outbox.map((item) => (
                 <div key={item.id} className="px-5 py-3 flex items-center justify-between gap-4">
                   <div className="min-w-0">
                     <div className="text-white truncate">{item.payloadSummary}</div>
@@ -887,25 +913,32 @@ export const SyncLogsAndCoreView: React.FC<{ mode: 'SYNC' | 'CORE' }> = ({ mode 
                   </span>
                 </div>
               ))
-            : telemetry.slice(0, 20).map((ev) => (
-                <div key={ev.id} className="px-5 py-3 flex items-start justify-between gap-4">
-                  <div className="min-w-0">
-                    <div className="text-white">{ev.message}</div>
-                    <div className="text-slate-400">{ev.component}</div>
-                  </div>
-                  <span
-                    className={
-                      ev.type === 'ERROR'
-                        ? 'text-red-400'
-                        : ev.type === 'WARNING'
-                        ? 'text-amber-400'
-                        : 'text-[#00E5FF]'
-                    }
-                  >
-                    {ev.type}
-                  </span>
+            )
+          ) : telemetry.length === 0 ? (
+            <div className="px-5 py-6 text-center text-slate-400">
+              {isEn ? 'No telemetry events recorded.' : 'Žádné telemetrické události.'}
+            </div>
+          ) : (
+            telemetry.slice(0, 20).map((ev) => (
+              <div key={ev.id} className="px-5 py-3 flex items-start justify-between gap-4">
+                <div className="min-w-0">
+                  <div className="text-white">{ev.message}</div>
+                  <div className="text-slate-400">{ev.component}</div>
                 </div>
-              ))}
+                <span
+                  className={
+                    ev.type === 'ERROR'
+                      ? 'text-red-400'
+                      : ev.type === 'WARNING'
+                      ? 'text-amber-400'
+                      : 'text-[#00E5FF]'
+                  }
+                >
+                  {ev.type}
+                </span>
+              </div>
+            ))
+          )}
         </div>
       </div>
     </div>

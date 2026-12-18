@@ -1,8 +1,19 @@
 import React, { useState } from 'react';
-import { Loader2, Play, Users, Scale, MessageSquare } from 'lucide-react';
+import {
+  Loader2,
+  Play,
+  Users,
+  Scale,
+  MessageSquare,
+  AlertTriangle,
+  Copy,
+  Check,
+  RotateCcw,
+} from 'lucide-react';
 import { useOmnis } from '../state/OmnisContext';
+import { MarkdownOutput } from '../components/MarkdownOutput';
 
-const DIALECTIC_PRESETS = [
+const DIALECTIC_PRESETS_CS = [
   'Autonomní AI rozhodování v kritické infrastruktuře: Centralizované vs. Distribuované',
   'Regulační striktnost AI Act vs. Technologická inovační rychlost v EU',
   'Energetická optimalizace datových center vs. Globální ekologický limit zdrojů',
@@ -10,12 +21,20 @@ const DIALECTIC_PRESETS = [
   'Kognitivní autonomie agentů vs. Deterministické brány Refusal Ladder (G1–G6)',
 ];
 
+const DIALECTIC_PRESETS_EN = [
+  'Autonomous AI decisions in critical infrastructure: Centralized vs. Distributed',
+  'EU AI Act regulatory strictness vs. AI innovation velocity',
+  'Data center energy optimization vs. Planetary ecological resource caps',
+  'Post-Quantum Cryptography (PQC) migration vs. Legacy banking resilience',
+  'Agent cognitive autonomy vs. Deterministic Refusal Ladder gates (G1–G6)',
+];
+
 const NEXUS_AGENTS = [
-  { id: 'ARCHITECT', label: 'Arch-Omega (Architektura)', x: 260, y: 70, color: '#00E5FF' },
-  { id: 'SECURITY', label: 'Sec-Alpha (NIS2 & Crypto)', x: 430, y: 150, color: '#EF4444' },
-  { id: 'REGULATOR', label: 'Regul-Gamma (EU AI Act)', x: 370, y: 290, color: '#60A5FA' },
-  { id: 'ECONOMIST', label: 'Econ-Sigma (Tokeny & ROI)', x: 150, y: 290, color: '#FBBF24' },
-  { id: 'ECOLOGIST', label: 'Eco-Leaf (Udržitelnost)', x: 90, y: 150, color: '#00FF80' },
+  { id: 'ARCHITECT', label: 'Arch-Omega (Architektura)', labelEn: 'Arch-Omega (Architecture)', x: 260, y: 70, color: '#00E5FF' },
+  { id: 'SECURITY', label: 'Sec-Alpha (NIS2 & Crypto)', labelEn: 'Sec-Alpha (NIS2 & Crypto)', x: 430, y: 150, color: '#EF4444' },
+  { id: 'REGULATOR', label: 'Regul-Gamma (EU AI Act)', labelEn: 'Regul-Gamma (EU AI Act)', x: 370, y: 290, color: '#60A5FA' },
+  { id: 'ECONOMIST', label: 'Econ-Sigma (Tokeny & ROI)', labelEn: 'Econ-Sigma (Tokens & ROI)', x: 150, y: 290, color: '#FBBF24' },
+  { id: 'ECOLOGIST', label: 'Eco-Leaf (Udržitelnost)', labelEn: 'Eco-Leaf (Sustainability)', x: 90, y: 150, color: '#00FF80' },
 ];
 
 export const DialecticArenaView: React.FC = () => {
@@ -26,10 +45,24 @@ export const DialecticArenaView: React.FC = () => {
     language,
     setActiveTab,
     sendQuery,
+    pushToast,
   } = useOmnis();
   const isEn = language === 'EN';
-  const [thesis, setThesis] = useState(DIALECTIC_PRESETS[0]);
+  const presets = isEn ? DIALECTIC_PRESETS_EN : DIALECTIC_PRESETS_CS;
+  const [thesis, setThesis] = useState(presets[0]);
+  const [copiedId, setCopiedId] = useState<string | null>(null);
   const latest = dialecticHistory[0] || null;
+
+  const copyDecision = async (id: string, text: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedId(id);
+      pushToast('success', isEn ? 'Decision copied to clipboard.' : 'Rozhodnutí zkopírováno do schránky.');
+      setTimeout(() => setCopiedId((cur) => (cur === id ? null : cur)), 1800);
+    } catch {
+      pushToast('error', isEn ? 'Clipboard unavailable.' : 'Schránka není dostupná.');
+    }
+  };
 
   return (
     <div className="space-y-6">
@@ -46,7 +79,7 @@ export const DialecticArenaView: React.FC = () => {
 
       <div className="border border-[#2A2A2A] bg-[#121212] rounded-xl p-5 space-y-4">
         <div className="flex flex-wrap gap-2">
-          {DIALECTIC_PRESETS.map((p) => (
+          {presets.map((p) => (
             <button
               key={p}
               type="button"
@@ -87,53 +120,96 @@ export const DialecticArenaView: React.FC = () => {
       </div>
 
       {latest ? (
-        <div className="space-y-5">
-          <div className="border border-[#2A2A2A] bg-[#121212] rounded-xl p-5 space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="text-sm font-semibold text-white">
-                {isEn ? 'Validated Dialectical Decision' : 'Validované dialektické rozhodnutí'}
-              </h2>
-              <div className="flex items-center gap-4 text-xs font-mono tabular-nums text-slate-300">
-                <span>Resilience {(latest.systemicResilienceScore * 100).toFixed(0)}%</span>
-                <span>Consensus {(latest.consensusIndex * 100).toFixed(0)}%</span>
-                <span>Uncertainty {(latest.epistemicUncertainty * 100).toFixed(0)}%</span>
+        latest.proxyUnavailable ? (
+          <div className="border border-amber-500/50 bg-amber-500/10 rounded-xl p-5 space-y-3">
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex items-start gap-3">
+                <AlertTriangle className="w-5 h-5 text-amber-400 shrink-0 mt-0.5" />
+                <div className="space-y-1">
+                  <div className="text-sm font-semibold text-amber-200">
+                    {isEn ? 'Dialectic Deliberation Paused (Proxy Unavailable)' : 'Deliberace pozastavena (Proxy nedostupná)'}
+                  </div>
+                  <p className="text-xs text-slate-200 leading-relaxed">{latest.synthesizedResolution}</p>
+                  {latest.actionableGuidelines.length > 0 && (
+                    <ul className="list-disc pl-4 text-xs text-slate-300 space-y-0.5 pt-1">
+                      {latest.actionableGuidelines.map((g, idx) => (
+                        <li key={idx}>{g}</li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
               </div>
-            </div>
-            <p className="text-sm text-slate-100 leading-relaxed whitespace-pre-wrap">
-              {latest.synthesizedResolution}
-            </p>
-            <div className="pt-2">
               <button
                 type="button"
-                onClick={() => {
-                  setActiveTab('CHAT');
-                  void sendQuery(`Rozpracuj implementační kroky pro dialektický závěr: ${latest.synthesizedResolution}`, true);
-                }}
-                className="text-xs text-[#00E5FF] hover:underline inline-flex items-center gap-1.5"
+                disabled={isDialecticRunning}
+                onClick={() => void runDialectic(latest.coreThesis)}
+                className="px-3 py-1.5 text-xs font-semibold bg-amber-400 text-[#050505] rounded-lg inline-flex items-center gap-1.5 shrink-0"
               >
-                <MessageSquare className="w-3.5 h-3.5" />
-                <span>{isEn ? 'Continue in Chat' : 'Rozpracovat v Chatu'}</span>
+                <RotateCcw className="w-3.5 h-3.5" />
+                <span>{isEn ? 'Retry' : 'Opakovat'}</span>
               </button>
             </div>
           </div>
-
-          {latest.perspectives.length > 0 && (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {latest.perspectives.map((p) => (
-                <div key={p.agentName} className="border border-[#2A2A2A] bg-[#121212] rounded-xl p-5 space-y-2">
-                  <div className="flex items-center justify-between">
-                    <div className="text-sm font-semibold text-white">{p.agentName}</div>
-                    <span className="text-xs font-mono text-[#818CF8] tabular-nums">
-                      div {(p.divergenceScore * 100).toFixed(0)}%
-                    </span>
-                  </div>
-                  <div className="text-xs text-slate-400">{p.roleTitle}</div>
-                  <p className="text-xs text-slate-200 leading-relaxed pt-1">{p.viewpoint}</p>
+        ) : (
+          <div className="space-y-5">
+            <div className="border border-[#2A2A2A] bg-[#121212] rounded-xl p-5 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className="text-sm font-semibold text-white">
+                  {isEn ? 'Validated Dialectical Decision' : 'Validované dialektické rozhodnutí'}
+                </h2>
+                <div className="flex items-center gap-3 text-xs font-mono tabular-nums text-slate-300">
+                  <span>Resilience {(latest.systemicResilienceScore * 100).toFixed(0)}%</span>
+                  <span>Consensus {(latest.consensusIndex * 100).toFixed(0)}%</span>
+                  <span>Uncertainty {(latest.epistemicUncertainty * 100).toFixed(0)}%</span>
+                  <button
+                    type="button"
+                    onClick={() => void copyDecision(latest.id, latest.synthesizedResolution)}
+                    className="p-1 border border-[#2A2A2A] text-slate-400 hover:text-[#00E5FF] rounded"
+                    title={isEn ? 'Copy decision' : 'Kopírovat rozhodnutí'}
+                  >
+                    {copiedId === latest.id ? <Check className="w-3.5 h-3.5 text-[#00FF80]" /> : <Copy className="w-3.5 h-3.5" />}
+                  </button>
                 </div>
-              ))}
+              </div>
+              <MarkdownOutput content={latest.synthesizedResolution} className="text-sm text-slate-100" />
+              <div className="pt-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setActiveTab('CHAT');
+                    void sendQuery(
+                      isEn
+                        ? `Elaborate actionable implementation steps for dialectic decision: ${latest.synthesizedResolution}`
+                        : `Rozpracuj implementační kroky pro dialektický závěr: ${latest.synthesizedResolution}`,
+                      true
+                    );
+                  }}
+                  className="text-xs text-[#00E5FF] hover:underline inline-flex items-center gap-1.5"
+                >
+                  <MessageSquare className="w-3.5 h-3.5" />
+                  <span>{isEn ? 'Continue in Chat' : 'Rozpracovat v Chatu'}</span>
+                </button>
+              </div>
             </div>
-          )}
-        </div>
+
+            {latest.perspectives.length > 0 && (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {latest.perspectives.map((p, idx) => (
+                  <div key={`${idx}-${p.agentName}`} className="border border-[#2A2A2A] bg-[#121212] rounded-xl p-5 space-y-2">
+                    <div className="flex items-center justify-between">
+                      <div className="text-sm font-semibold text-white">{p.agentName}</div>
+                      <span className="text-xs font-mono text-[#818CF8] tabular-nums">
+                        div {(p.divergenceScore * 100).toFixed(0)}%
+                      </span>
+                    </div>
+                    <div className="text-xs text-slate-400">{p.roleTitle}</div>
+                    <MarkdownOutput content={p.viewpoint} className="text-xs text-slate-200 pt-1" />
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )
       ) : (
         <div className="border border-[#2A2A2A] bg-[#121212] rounded-xl p-8 text-center text-xs text-slate-400">
           {isEn
@@ -146,7 +222,7 @@ export const DialecticArenaView: React.FC = () => {
 };
 
 export const NexusTopologyView: React.FC = () => {
-  const { nexusHistory, isNexusRunning, runNexus, language } = useOmnis();
+  const { nexusHistory, isNexusRunning, runNexus, language, pushToast } = useOmnis();
   const isEn = language === 'EN';
   const [selectedAgents, setSelectedAgents] = useState<string[]>([
     'ARCHITECT',
@@ -154,11 +230,23 @@ export const NexusTopologyView: React.FC = () => {
     'REGULATOR',
   ]);
   const [query, setQuery] = useState('');
+  const [copiedId, setCopiedId] = useState<string | null>(null);
 
   const toggleAgent = (id: string) => {
     setSelectedAgents((prev) =>
       prev.includes(id) ? prev.filter((a) => a !== id) : [...prev, id]
     );
+  };
+
+  const copySynthesis = async (id: string, text: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedId(id);
+      pushToast('success', isEn ? 'Nexus synthesis copied.' : 'Syntéza Nexus zkopírována.');
+      setTimeout(() => setCopiedId((cur) => (cur === id ? null : cur)), 1800);
+    } catch {
+      pushToast('error', isEn ? 'Clipboard unavailable.' : 'Schránka není dostupná.');
+    }
   };
 
   const latest = nexusHistory[0] || null;
@@ -260,7 +348,7 @@ export const NexusTopologyView: React.FC = () => {
                       : 'border-[#2A2A2A] bg-[#050505] text-slate-400'
                   }`}
                 >
-                  {a.label}
+                  {isEn ? a.labelEn : a.label}
                 </button>
               );
             })}
@@ -299,19 +387,29 @@ export const NexusTopologyView: React.FC = () => {
       {latest && (
         <div className="space-y-4">
           <div className="border border-[#2A2A2A] bg-[#121212] rounded-xl p-5 space-y-2">
-            <div className="text-xs font-mono text-[#00E5FF]">O.M.N.I.S.-CORE Synthesis</div>
-            <p className="text-sm text-slate-100 leading-relaxed whitespace-pre-wrap">
-              {latest.coreSynthesis}
-            </p>
+            <div className="flex items-center justify-between gap-2">
+              <div className="text-xs font-mono text-[#00E5FF]">O.M.N.I.S.-CORE Synthesis</div>
+              <button
+                type="button"
+                onClick={() => void copySynthesis(latest.id, latest.coreSynthesis)}
+                className="p-1 border border-[#2A2A2A] text-slate-400 hover:text-[#00E5FF] rounded"
+                title={isEn ? 'Copy synthesis' : 'Kopírovat syntézu'}
+              >
+                {copiedId === latest.id ? <Check className="w-3.5 h-3.5 text-[#00FF80]" /> : <Copy className="w-3.5 h-3.5" />}
+              </button>
+            </div>
+            <MarkdownOutput content={latest.coreSynthesis} className="text-sm text-slate-100" />
           </div>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            {latest.agentMessages.map((msg) => (
-              <div key={msg.agentId} className="border border-[#2A2A2A] bg-[#121212] rounded-xl p-4 space-y-1.5">
-                <div className="text-xs font-mono font-semibold text-[#818CF8]">{msg.agentId}</div>
-                <p className="text-xs text-slate-300 leading-relaxed">{msg.text}</p>
-              </div>
-            ))}
-          </div>
+          {latest.agentMessages.length > 0 && (
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              {latest.agentMessages.map((msg, idx) => (
+                <div key={`${idx}-${msg.agentId}`} className="border border-[#2A2A2A] bg-[#121212] rounded-xl p-4 space-y-1.5">
+                  <div className="text-xs font-mono font-semibold text-[#818CF8]">{msg.agentId}</div>
+                  <MarkdownOutput content={msg.text} className="text-xs text-slate-300" />
+                </div>
+              ))}
+            </div>
+          )}
         </div>
       )}
     </div>

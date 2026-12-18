@@ -656,8 +656,10 @@ export const CAUSAL_PRESETS: CausalPreset[] = [
 export function runCausalSimulation(
   baselineRecord: OmnisRecord | null | undefined,
   interventions: Partial<Record<DomainKey, number>>,
-  presetName?: string
+  presetName?: string,
+  language: 'CS' | 'EN' = 'CS'
 ): CausalSimulationState {
+  const isEn = language === 'EN';
   const observedMap: Record<DomainKey, number> = baselineRecord
     ? recordToScores(baselineRecord)
     : {
@@ -712,16 +714,22 @@ export function runCausalSimulation(
     const delta = post - obs;
     const isIntervened = interventions[node.id] !== undefined;
 
-    let classification = 'Stabilní bez odezvy';
-    if (isIntervened) classification = `Přímá intervence do(${node.id})`;
-    else if (delta > 0.15) classification = 'Silný pozitivní spillover';
-    else if (delta > 0.03) classification = 'Mírné zlepšení';
-    else if (delta < -0.15) classification = 'Kritický negativní protitlak';
-    else if (delta < -0.03) classification = 'Mírné zhoršení';
+    let classification = isEn ? 'Stable (no spillover)' : 'Stabilní bez odezvy';
+    if (isIntervened) {
+      classification = isEn ? `Direct intervention do(${node.id})` : `Přímá intervence do(${node.id})`;
+    } else if (delta > 0.15) {
+      classification = isEn ? 'Strong positive spillover' : 'Silný pozitivní spillover';
+    } else if (delta > 0.03) {
+      classification = isEn ? 'Moderate improvement' : 'Mírné zlepšení';
+    } else if (delta < -0.15) {
+      classification = isEn ? 'Critical negative backpressure' : 'Kritický negativní protitlak';
+    } else if (delta < -0.03) {
+      classification = isEn ? 'Moderate degradation' : 'Mírné zhoršení';
+    }
 
     return {
       nodeId: node.id,
-      nodeName: node.name,
+      nodeName: isEn ? node.nameEn : node.name,
       color: node.color,
       observedValue: obs,
       interventionalValue: post,

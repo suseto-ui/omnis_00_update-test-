@@ -7,6 +7,9 @@ import {
   ChevronDown,
   ChevronUp,
   Volume2,
+  VolumeX,
+  Copy,
+  Check,
   Trash2,
   X,
   Loader2,
@@ -14,6 +17,7 @@ import {
 } from 'lucide-react';
 import { DOMAIN_KEYS, DOMAIN_META, recordToScores } from '../engine/akgeKernel';
 import { useOmnis } from '../state/OmnisContext';
+import { MarkdownOutput, stripMarkdownForSpeech } from '../components/MarkdownOutput';
 import type { DomainKey, OmnisRecord } from '../types/omnis';
 
 export const CognitiveChatView: React.FC = () => {
@@ -50,9 +54,23 @@ export const CognitiveChatView: React.FC = () => {
   const [inspectedRecord, setInspectedRecord] = useState<OmnisRecord | null>(null);
   const [reviewText, setReviewText] = useState('');
   const [ocrLoading, setOcrLoading] = useState(false);
+  const [speakingRecordId, setSpeakingRecordId] = useState<string | null>(null);
+  const [copiedRecordId, setCopiedRecordId] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement | null>(null);
 
   const activeThread = threads.find((t) => t.id === activeThreadId);
+
+  useEffect(() => {
+    return () => {
+      if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+        try {
+          window.speechSynthesis.cancel();
+        } catch {
+          // Ignore unmount cleanup error
+        }
+      }
+    };
+  }, []);
 
   useEffect(() => {
     if (!pendingGatewayReview && !inspectedRecord) return;
@@ -95,18 +113,40 @@ export const CognitiveChatView: React.FC = () => {
     }
   };
 
-  const speakText = (text: string) => {
+  const toggleSpeakRecord = (rec: OmnisRecord) => {
     if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
       pushToast('warning', isEn ? 'Speech synthesis unavailable in this browser.' : 'Hlasový výstup není v tomto prohlížeči podporován.');
       return;
     }
     try {
+      if (speakingRecordId === rec.id) {
+        window.speechSynthesis.cancel();
+        setSpeakingRecordId(null);
+        return;
+      }
+      const cleanText = stripMarkdownForSpeech(rec.content);
+      if (!cleanText) return;
       window.speechSynthesis.cancel();
-      const utter = new SpeechSynthesisUtterance(text);
+      const utter = new SpeechSynthesisUtterance(cleanText);
       utter.lang = isEn ? 'en-US' : 'cs-CZ';
+      utter.onend = () => setSpeakingRecordId((cur) => (cur === rec.id ? null : cur));
+      utter.onerror = () => setSpeakingRecordId((cur) => (cur === rec.id ? null : cur));
+      setSpeakingRecordId(rec.id);
       window.speechSynthesis.speak(utter);
     } catch {
+      setSpeakingRecordId(null);
       pushToast('warning', isEn ? 'Speech synthesis failed to start.' : 'Nepodařilo se spustit hlasové čtení.');
+    }
+  };
+
+  const copyRecordOutput = async (rec: OmnisRecord) => {
+    try {
+      await navigator.clipboard.writeText(rec.content);
+      setCopiedRecordId(rec.id);
+      pushToast('success', isEn ? 'Response copied to clipboard.' : 'Výstup zkopírován do schránky.');
+      setTimeout(() => setCopiedRecordId((cur) => (cur === rec.id ? null : cur)), 1800);
+    } catch {
+      pushToast('error', isEn ? 'Clipboard access failed.' : 'Kopírování do schránky se nezdařilo.');
     }
   };
 
@@ -268,20 +308,50 @@ export const CognitiveChatView: React.FC = () => {
                   </div>
 
                   {!isUser && (
-                    <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-1.5">
                       <button
                         type="button"
-                        onClick={() => speakText(rec.content)}
-                        className="p-1.5 text-slate-400 hover:text-white border border-[#2A2A2A] rounded-md"
-                        title={isEn ? 'Read aloud' : 'Přečíst nahlas'}
+                        onClick={() => void copyRecordOutput(rec)}
+                        className="p-1.5 text-slate-400 hover:text-[#00E5FF] border border-[#2A2A2A] rounded-md"
+                        title={isEn ? 'Copy response' : 'Kopírovat odpověď'}
                       >
-                        <Volume2 className="w-3.5 h-3.5" />
+                        {copiedRecordId === rec.id ? (
+                          <Check className="w-3.5 h-3.5 text-[#00FF80]" />
+                        ) : (
+                          <Copy className="w-3.5 h-3.5" />
+                        )}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => toggleSpeakRecord(rec)}
+                        className={`p-1.5 border rounded-md ${
+                          speakingRecordId === rec.id
+                            ? 'text-[#00E5FF] border-[#00E5FF]/50 bg-[#00E5FF]/10'
+                            : 'text-slate-400 hover:text-white border-[#2A2A2A]'
+                        }`}
+                        title={
+                          speakingRecordId === rec.id
+                            ? isEn
+                              ? 'Stop reading'
+                              : 'Zastavit čtení'
+                            : isEn
+                            ? 'Read aloud'
+                            : 'Přečíst nahlas'
+                        }
+                      >
+                        {speakingRecordId === rec.id ? (
+                          <VolumeX className="w-3.5 h-3.5" />
+                        ) : (
+                          <Volume2 className="w-3.5 h-3.5" />
+                        )}
                       </button>
                       <button
                         type="button"
                         onClick={() =>
                           createArtifact(
-                            `Syntéza ${rec.domain} (${new Date(rec.timestamp).toLocaleTimeString()})`,
+                            isEn
+                              ? `Synthesis ${rec.domain} (${new Date(rec.timestamp).toLocaleTimeString()})`
+                              : `Syntéza ${rec.domain} (${new Date(rec.timestamp).toLocaleTimeString()})`,
                             'STRATEGY',
                             (DOMAIN_KEYS.includes(rec.domain as DomainKey) ? rec.domain : 'SYS') as DomainKey,
                             rec.content
@@ -303,9 +373,13 @@ export const CognitiveChatView: React.FC = () => {
                   )}
                 </div>
 
-                <div className="text-sm text-slate-100 leading-relaxed whitespace-pre-wrap">
-                  {rec.content}
-                </div>
+                {isUser ? (
+                  <div className="text-sm text-slate-100 leading-relaxed whitespace-pre-wrap break-words">
+                    {rec.content}
+                  </div>
+                ) : (
+                  <MarkdownOutput content={rec.content} className="text-sm text-slate-100" />
+                )}
 
                 {/* Mini 8D Vector Strip */}
                 {!isUser && (
@@ -343,9 +417,9 @@ export const CognitiveChatView: React.FC = () => {
 
                 {rec.followUpQuestions && rec.followUpQuestions.length > 0 && (
                   <div className="pt-2 flex flex-wrap gap-2">
-                    {rec.followUpQuestions.map((fq) => (
+                    {rec.followUpQuestions.map((fq, idx) => (
                       <button
-                        key={fq}
+                        key={`${idx}-${fq}`}
                         type="button"
                         onClick={() => void sendQuery(fq, true)}
                         className="px-2.5 py-1 text-xs border border-[#2A2A2A] bg-[#050505] text-slate-300 hover:text-[#00E5FF] rounded-md text-left"

@@ -23,8 +23,8 @@ export const CausalSimulatorView: React.FC = () => {
   const [activePreset, setActivePreset] = useState<string | undefined>(undefined);
 
   const sim = useMemo(
-    () => runCausalSimulation(latestAssistant, interventions, activePreset),
-    [activePreset, interventions, latestAssistant]
+    () => runCausalSimulation(latestAssistant, interventions, activePreset, language),
+    [activePreset, interventions, language, latestAssistant]
   );
 
   const currentInterventionVal =

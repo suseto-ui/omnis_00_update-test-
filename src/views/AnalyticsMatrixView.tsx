@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Lock, Unlock, Loader2, GitCompare, Flag, MessageSquare, RotateCcw } from 'lucide-react';
+import { Lock, Unlock, Loader2, GitCompare, Flag, MessageSquare, RotateCcw, Copy, Check } from 'lucide-react';
 import {
   compute28PairInteractions,
   computeAkge8dHarmonicComposite,
@@ -12,6 +12,7 @@ import {
 } from '../engine/akgeKernel';
 import { useOmnis } from '../state/OmnisContext';
 import { OctagonChart } from '../components/OctagonChart';
+import { MarkdownOutput } from '../components/MarkdownOutput';
 import type { DomainKey, PriorityProfile } from '../types/omnis';
 
 export const AnalyticsMatrixView: React.FC = () => {
@@ -29,11 +30,13 @@ export const AnalyticsMatrixView: React.FC = () => {
     setActiveTab,
     sendQuery,
     language,
+    pushToast,
   } = useOmnis();
 
   const isEn = language === 'EN';
   const [profile, setProfile] = useState<PriorityProfile>('Balanced Core');
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [copiedComp, setCopiedComp] = useState(false);
 
   const assistantRecords = allRecords.filter((r) => r.role === 'assistant');
   const validSelectedIds = selectedIds.filter((id) => assistantRecords.some((r) => r.id === id));
@@ -130,10 +133,14 @@ export const AnalyticsMatrixView: React.FC = () => {
                 type="button"
                 onClick={() =>
                   createGoal(
-                    'Optimalizovat vyváženost 8D matice',
-                    `Cílové skóre H_w=${(canonicalHw * 100).toFixed(1)}%, profil ${profile}.`,
+                    isEn ? 'Optimize 8D matrix balance' : 'Optimalizovat vyváženost 8D matice',
+                    isEn
+                      ? `Target H_w=${(canonicalHw * 100).toFixed(1)}%, profile ${profile}.`
+                      : `Cílové skóre H_w=${(canonicalHw * 100).toFixed(1)}%, profil ${profile}.`,
                     'SYS',
-                    ['Posílit nejslabší doménu', 'Ověřit v Kauzálním simulátoru']
+                    isEn
+                      ? ['Strengthen weakest domain', 'Validate in Causal Simulator']
+                      : ['Posílit nejslabší doménu', 'Ověřit v Kauzálním simulátoru']
                   )
                 }
                 className="px-3 py-1.5 text-xs border border-[#2A2A2A] text-slate-200 hover:text-amber-300 rounded-lg inline-flex items-center gap-1.5"
@@ -146,7 +153,9 @@ export const AnalyticsMatrixView: React.FC = () => {
                 onClick={() => {
                   setActiveTab('CHAT');
                   void sendQuery(
-                    `Navrhni mitigaci pro aktuální 8D vektor ${JSON.stringify(simScores)} (H_w=${canonicalHw}).`,
+                    isEn
+                      ? `Propose mitigation steps for current 8D vector ${JSON.stringify(simScores)} (H_w=${canonicalHw}).`
+                      : `Navrhni mitigaci pro aktuální 8D vektor ${JSON.stringify(simScores)} (H_w=${canonicalHw}).`,
                     true
                   );
                 }}
@@ -265,8 +274,30 @@ export const AnalyticsMatrixView: React.FC = () => {
         </div>
 
         {comparisonResult && (
-          <div className="p-4 rounded-lg bg-[#050505] border border-[#233048] text-sm text-slate-200 whitespace-pre-wrap leading-relaxed">
-            {comparisonResult}
+          <div className="p-4 rounded-lg bg-[#050505] border border-[#233048] space-y-2">
+            <div className="flex items-center justify-between border-b border-[#2A2A2A] pb-2">
+              <span className="text-xs font-mono text-[#818CF8]">
+                {isEn ? '8D Comparative Synthesis Output' : 'Výstup srovnávací 8D syntézy'}
+              </span>
+              <button
+                type="button"
+                onClick={async () => {
+                  try {
+                    await navigator.clipboard.writeText(comparisonResult);
+                    setCopiedComp(true);
+                    pushToast('success', isEn ? 'Comparison copied.' : 'Srovnání zkopírováno.');
+                    setTimeout(() => setCopiedComp(false), 1800);
+                  } catch {
+                    pushToast('error', isEn ? 'Clipboard unavailable.' : 'Schránka není dostupná.');
+                  }
+                }}
+                className="p-1 border border-[#2A2A2A] text-slate-400 hover:text-[#00E5FF] rounded"
+                title={isEn ? 'Copy comparison' : 'Kopírovat srovnání'}
+              >
+                {copiedComp ? <Check className="w-3.5 h-3.5 text-[#00FF80]" /> : <Copy className="w-3.5 h-3.5" />}
+              </button>
+            </div>
+            <MarkdownOutput content={comparisonResult} className="text-sm text-slate-200" />
           </div>
         )}
       </div>

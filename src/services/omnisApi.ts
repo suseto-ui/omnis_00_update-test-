@@ -253,11 +253,18 @@ export async function synthesizeInference(
   };
 }
 
+function clampScore01(val: unknown, fallback = 0.5): number {
+  const num = Number(val);
+  if (!Number.isFinite(num)) return fallback;
+  const scaled = num > 1 && num <= 100 ? num / 100 : num;
+  return Math.min(1, Math.max(0, scaled));
+}
+
 export async function runDialecticInference(
   payload: { thesis: string; language: AppLanguage; model?: string },
   breakerState: CircuitBreakerState
 ): Promise<DialecticApiResponse> {
-  return requestJson<DialecticApiResponse>(
+  const raw = await requestJson<DialecticApiResponse>(
     '/api/inference/dialectic',
     {
       method: 'POST',
@@ -265,13 +272,28 @@ export async function runDialecticInference(
     },
     breakerState
   );
+  return {
+    ...raw,
+    architekt_viewpoint: String(raw.architekt_viewpoint || '').trim(),
+    architekt_divergence: clampScore01(raw.architekt_divergence, 0.25),
+    skeptik_viewpoint: String(raw.skeptik_viewpoint || '').trim(),
+    skeptik_divergence: clampScore01(raw.skeptik_divergence, 0.45),
+    regulator_viewpoint: String(raw.regulator_viewpoint || '').trim(),
+    regulator_divergence: clampScore01(raw.regulator_divergence, 0.35),
+    inzener_viewpoint: String(raw.inzener_viewpoint || '').trim(),
+    inzener_divergence: clampScore01(raw.inzener_divergence, 0.2),
+    final_validated_decision: String(raw.final_validated_decision || '').trim(),
+    systemic_resilience: clampScore01(raw.systemic_resilience, 0.72),
+    epistemic_uncertainty: clampScore01(raw.epistemic_uncertainty, 0.22),
+    consensus_index: clampScore01(raw.consensus_index, 0.78),
+  };
 }
 
 export async function compareRecordsInference(
   payload: { records: unknown[]; language: AppLanguage; model?: string },
   breakerState: CircuitBreakerState
 ): Promise<{ synthesis: string; modelUsed?: string }> {
-  return requestJson<{ synthesis: string; modelUsed?: string }>(
+  const raw = await requestJson<{ synthesis: string; modelUsed?: string }>(
     '/api/inference/compare',
     {
       method: 'POST',
@@ -279,6 +301,10 @@ export async function compareRecordsInference(
     },
     breakerState
   );
+  return {
+    synthesis: String(raw.synthesis || '').trim(),
+    modelUsed: raw.modelUsed,
+  };
 }
 
 export async function analyzeTelemetryInference(
@@ -299,7 +325,7 @@ export async function runNexusInference(
   payload: { query: string; agents: string[]; language: AppLanguage; model?: string },
   breakerState: CircuitBreakerState
 ): Promise<NexusApiResponse> {
-  return requestJson<NexusApiResponse>(
+  const raw = await requestJson<NexusApiResponse>(
     '/api/inference/nexus',
     {
       method: 'POST',
@@ -307,13 +333,23 @@ export async function runNexusInference(
     },
     breakerState
   );
+  return {
+    agentMessages: Array.isArray(raw.agentMessages)
+      ? raw.agentMessages.map((m) => ({
+          agentId: String(m?.agentId || 'AGENT').trim(),
+          text: String(m?.text || '').trim(),
+        }))
+      : [],
+    coreSynthesis: String(raw.coreSynthesis || '').trim(),
+    modelUsed: raw.modelUsed,
+  };
 }
 
 export async function runOcrInference(
   payload: { imageBase64: string; mimeType: string; prompt?: string; language: AppLanguage; model?: string },
   breakerState: CircuitBreakerState
 ): Promise<{ extractedText: string; modelUsed?: string }> {
-  return requestJson<{ extractedText: string; modelUsed?: string }>(
+  const raw = await requestJson<{ extractedText: string; modelUsed?: string }>(
     '/api/inference/ocr',
     {
       method: 'POST',
@@ -321,10 +357,15 @@ export async function runOcrInference(
     },
     breakerState
   );
+  return {
+    extractedText: String(raw.extractedText || '').trim(),
+    modelUsed: raw.modelUsed,
+  };
 }
 
 export function downloadTextFile(filename: string, content: string, mimeType = 'text/markdown;charset=utf-8') {
-  const blob = new Blob([content], { type: mimeType });
+  const normalizedContent = content.startsWith('\uFEFF') ? content : `\uFEFF${content}`;
+  const blob = new Blob([normalizedContent], { type: mimeType });
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.href = url;

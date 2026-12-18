@@ -8,9 +8,11 @@ import {
   Loader2,
   Zap,
   RefreshCw,
+  X,
 } from 'lucide-react';
 import { DOMAIN_KEYS, DOMAIN_META, recordToScores } from '../engine/akgeKernel';
 import { useOmnis } from '../state/OmnisContext';
+import { MarkdownOutput } from '../components/MarkdownOutput';
 import type { DomainKey, OmnisTab } from '../types/omnis';
 
 export const AdminHubView: React.FC<{ initialFocus?: OmnisTab }> = ({ initialFocus }) => {
@@ -20,6 +22,7 @@ export const AdminHubView: React.FC<{ initialFocus?: OmnisTab }> = ({ initialFoc
     telemetry,
     clearTelemetry,
     analyzeTelemetryEvent,
+    clearTelemetryAnalysis,
     isAnalyzingTelemetry,
     telemetryAnalysis,
     circuitBreaker,
@@ -264,11 +267,11 @@ export const AdminHubView: React.FC<{ initialFocus?: OmnisTab }> = ({ initialFoc
           </div>
 
           {lastCascadePing && (
-            <div className="border border-[#00FF80]/40 bg-[#050505] rounded-xl p-4 text-xs font-mono space-y-1">
+            <div className="border border-[#00FF80]/40 bg-[#050505] rounded-xl p-4 text-xs font-mono space-y-2">
               <div className="text-[#00FF80]">
                 LAST CASCADE PING OK · {lastCascadePing.model_used} · {lastCascadePing.key_slot_used} ({lastCascadePing.key_masked}) · {lastCascadePing.latency_ms} ms
               </div>
-              <div className="text-slate-300">{lastCascadePing.content}</div>
+              <MarkdownOutput content={lastCascadePing.content} className="font-sans text-slate-300 text-xs" />
             </div>
           )}
 
@@ -280,7 +283,7 @@ export const AdminHubView: React.FC<{ initialFocus?: OmnisTab }> = ({ initialFoc
             {modelsStatus && modelsStatus.keySlots.length > 0 ? (
               <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs font-mono tabular-nums">
                 {modelsStatus.keySlots.map((slot) => (
-                  <div key={slot.envVar} className="p-3 bg-[#050505] border border-[#2A2A2A] rounded-lg space-y-1">
+                  <div key={slot.slotName} className="p-3 bg-[#050505] border border-[#2A2A2A] rounded-lg space-y-1">
                     <div className="flex items-center justify-between">
                       <span className="text-white font-semibold">{slot.slotName}</span>
                       <span
@@ -512,38 +515,61 @@ export const AdminHubView: React.FC<{ initialFocus?: OmnisTab }> = ({ initialFoc
 
           {telemetryAnalysis && (
             <div className="border border-[#818CF8]/50 bg-[#131B2E] rounded-xl p-5 space-y-2 text-xs">
-              <div className="font-mono font-semibold text-[#818CF8]">AI Forensic Root-Cause Diagnosis</div>
+              <div className="flex items-center justify-between gap-2">
+                <div className="font-mono font-semibold text-[#818CF8]">
+                  AI Forensic Root-Cause Diagnosis
+                  {telemetryAnalysis.modelUsed ? ` · ${telemetryAnalysis.modelUsed}` : ''}
+                </div>
+                <button
+                  type="button"
+                  onClick={clearTelemetryAnalysis}
+                  className="text-slate-400 hover:text-white p-0.5"
+                  aria-label="Close diagnosis"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              </div>
               <div className="text-white">Root Cause: {telemetryAnalysis.rootCause}</div>
               <div className="text-slate-300">Severity: {telemetryAnalysis.severityAssessment}</div>
-              <ul className="list-disc pl-5 text-slate-300 space-y-0.5">
-                {telemetryAnalysis.remediationSteps.map((s) => (
-                  <li key={s}>{s}</li>
-                ))}
-              </ul>
+              {telemetryAnalysis.remediationSteps.length > 0 && (
+                <ul className="list-disc pl-5 text-slate-300 space-y-0.5">
+                  {telemetryAnalysis.remediationSteps.map((s, idx) => (
+                    <li key={`${idx}-${s.slice(0, 24)}`}>{s}</li>
+                  ))}
+                </ul>
+              )}
               <div className="text-slate-400">Prevention: {telemetryAnalysis.preventionPolicy}</div>
             </div>
           )}
 
           <div className="border border-[#2A2A2A] bg-[#121212] rounded-xl divide-y divide-[#2A2A2A]">
-            {telemetry.slice(0, 25).map((ev) => (
-              <div key={ev.id} className="p-4 flex flex-wrap items-center justify-between gap-3 text-xs">
-                <div className="min-w-0">
-                  <div className="font-mono text-slate-400 tabular-nums">
-                    {ev.type} · {ev.component} · {new Date(ev.timestamp).toLocaleTimeString()}
-                  </div>
-                  <div className="text-slate-200 mt-0.5">{ev.message}</div>
-                </div>
-                <button
-                  type="button"
-                  disabled={isAnalyzingTelemetry}
-                  onClick={() => void analyzeTelemetryEvent(ev)}
-                  className="px-3 py-1.5 text-xs font-mono border border-[#2A2A2A] text-[#00E5FF] hover:border-[#00E5FF] rounded-lg inline-flex items-center gap-1.5 shrink-0"
-                >
-                  {isAnalyzingTelemetry ? <Loader2 className="w-3 h-3 animate-spin" /> : <Activity className="w-3 h-3" />}
-                  <span>AI Diagnose</span>
-                </button>
+            {telemetry.length === 0 ? (
+              <div className="p-8 text-center text-xs text-slate-400">
+                {isEn
+                  ? 'Telemetry log is empty. Trigger an action or simulate a diagnostic warning above.'
+                  : 'Telemetrický deník je prázdný. Spusťte akci nebo nasimulujte diagnostické varování výše.'}
               </div>
-            ))}
+            ) : (
+              telemetry.slice(0, 25).map((ev) => (
+                <div key={ev.id} className="p-4 flex flex-wrap items-center justify-between gap-3 text-xs">
+                  <div className="min-w-0">
+                    <div className="font-mono text-slate-400 tabular-nums">
+                      {ev.type} · {ev.component} · {new Date(ev.timestamp).toLocaleTimeString()}
+                    </div>
+                    <div className="text-slate-200 mt-0.5">{ev.message}</div>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={isAnalyzingTelemetry}
+                    onClick={() => void analyzeTelemetryEvent(ev)}
+                    className="px-3 py-1.5 text-xs font-mono border border-[#2A2A2A] text-[#00E5FF] hover:border-[#00E5FF] rounded-lg inline-flex items-center gap-1.5 shrink-0"
+                  >
+                    {isAnalyzingTelemetry ? <Loader2 className="w-3 h-3 animate-spin" /> : <Activity className="w-3 h-3" />}
+                    <span>AI Diagnose</span>
+                  </button>
+                </div>
+              ))
+            )}
           </div>
         </div>
       )}

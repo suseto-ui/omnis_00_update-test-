@@ -243,27 +243,72 @@ function extractRetryAfterSeconds(err: any, fallback = 15): number {
   return fallback;
 }
 
+function cleanModelText(raw: string): string {
+  return String(raw || '')
+    .replace(/<thought>[\s\S]*?<\/thought>/gi, '')
+    .trim();
+}
+
 function extractInteractionText(interaction: any): string {
   if (typeof interaction?.output_text === 'string' && interaction.output_text.trim().length > 0) {
-    return interaction.output_text.trim();
+    return cleanModelText(interaction.output_text);
   }
   const outputs = interaction?.outputs;
   if (Array.isArray(outputs)) {
-    for (let i = outputs.length - 1; i >= 0; i--) {
-      const out = outputs[i];
+    const textParts: string[] = [];
+    for (const out of outputs) {
+      if (out?.type === 'thought') continue;
       if (out?.type === 'text' && typeof out.text === 'string' && out.text.trim().length > 0) {
-        return out.text.trim();
+        textParts.push(out.text.trim());
+      } else if (typeof out?.output_text === 'string' && out.output_text.trim().length > 0) {
+        textParts.push(out.output_text.trim());
       }
+    }
+    if (textParts.length > 0) {
+      return cleanModelText(textParts.join('\n\n'));
+    }
+  }
+  const steps = interaction?.steps;
+  if (Array.isArray(steps)) {
+    const stepTexts: string[] = [];
+    for (const step of steps) {
+      if (step?.type === 'thought') continue;
+      if (step?.type === 'model_output' || step?.type === 'text') {
+        if (typeof step.text === 'string' && step.text.trim()) {
+          stepTexts.push(step.text.trim());
+        } else if (Array.isArray(step.parts)) {
+          const joined = step.parts
+            .filter((p: any) => !p?.thought && typeof p?.text === 'string')
+            .map((p: any) => p.text)
+            .join('');
+          if (joined.trim()) stepTexts.push(joined.trim());
+        }
+      }
+    }
+    if (stepTexts.length > 0) {
+      return cleanModelText(stepTexts.join('\n\n'));
     }
   }
   if (typeof interaction?.text === 'string' && interaction.text.trim().length > 0) {
-    return interaction.text.trim();
+    return cleanModelText(interaction.text);
   }
   const candidateText = interaction?.candidates?.[0]?.content?.parts
+    ?.filter((p: any) => !p?.thought)
     ?.map((p: any) => (typeof p?.text === 'string' ? p.text : ''))
     .join('')
     .trim();
-  return candidateText || '';
+  return cleanModelText(candidateText || '');
+}
+
+function assertNonEmptyText(raw: string, label: string): string {
+  const cleaned = cleanModelText(raw);
+  if (!cleaned) {
+    const err: any = new Error(`Upstream model returned an empty output for ${label}.`);
+    err.status = 502;
+    err.code = 'UPSTREAM_EMPTY_RESPONSE';
+    throw err;
+  }
+  return cleaned;
 }
 
 const CANONICAL_DOMAINS = ['SYS', 'ECON', 'PSYCH', 'ECO', 'LAW', 'SEC', 'PHYS', 'SOC'] as const;
@@ -298,7 +343,57 @@ function clampUnitScore(val: unknown, fallback = 0.5): number {
   return Math.round(Math.min(1.0, Math.max(0.0, scaled)) * 10000) / 10000;
 }
 
-function normalizeSynthesizePayload(raw: any, fallbackDomain: string) {
+const DOMAIN_ALIASES: Record<string, (typeof CANONICAL_DOMAINS)[number]> = {
+  SYS: 'SYS',
+  SYSTEM: 'SYS',
+  SYSTEMS: 'SYS',
+  SYSTEMS_INTELLIGENCE: 'SYS',
+  ECON: 'ECON',
+  ECONOMICS: 'ECON',
+  ECONOMY: 'ECON',
+  FINANCE: 'ECON',
+  PSYCH: 'PSYCH',
+  PSYCHOLOGY: 'PSYCH',
+  COGNITIVE: 'PSYCH',
+  ECO: 'ECO',
+  ECOLOGY: 'ECO',
+  ENVIRONMENT: 'ECO',
+  ESG: 'ECO',
+  GREEN: 'ECO',
+  LAW: 'LAW',
+  LEGAL: 'LAW',
+  COMPLIANCE: 'LAW',
+  REGULATION: 'LAW',
+  AI_ACT: 'LAW',
+  NIS2: 'LAW',
+  SEC: 'SEC',
+  SECURITY: 'SEC',
+  CYBER: 'SEC',
+  CYBERSECURITY: 'SEC',
+  CRYPTO: 'SEC',
+  PHYS: 'PHYS',
+  PHYSICAL: 'PHYS',
+  HARDWARE: 'PHYS',
+  INFRASTRUCTURE: 'PHYS',
+  SOC: 'SOC',
+  SOCIETY: 'SOC',
+  SOCIAL: 'SOC',
+  ETHICS: 'SOC',
+};
+
+function normalizeDomainCode(
+  raw: unknown,
+  fallback: (typeof CANONICAL_DOMAINS)[number] = 'SYS'
+): (typeof CANONICAL_DOMAINS)[number] {
+  const key = String(raw || '')
+    .trim()
+    .toUpperCase()
+    .replace(/[\s-]+/g, '_');
+  return DOMAIN_ALIASES[key] || fallback;
+}
+
+function normalizeSynthesizePayload(raw: any, fallbackDomain: (typeof CANONICAL_DOMAINS)[number], language: unknown) {
+  const isEn = language === 'EN';
   const obj = raw && typeof raw === 'object' ? raw : {};
   const rawScores = obj.scores && typeof obj.scores === 'object' ? obj.scores : {};
   const scores: Record<string, number> = {};
@@ -313,19 +408,22 @@ function normalizeSynthesizePayload(raw: any, fallbackDomain: string) {
     : undefined;
 
   return {
-    answer: typeof obj.answer === 'string' && obj.answer.trim() ? obj.answer.trim() : 'Syntéza dokončena bez textového obsahu.',
-    cognitiveProcess: typeof obj.cognitiveProcess === 'string' ? obj.cognitiveProcess.trim() : '',
-    suggestedDomain:
-      typeof obj.suggestedDomain === 'string' && CANONICAL_DOMAINS.includes(obj.suggestedDomain.trim() as any)
-        ? obj.suggestedDomain.trim()
-        : fallbackDomain,
+    answer:
+      typeof obj.answer === 'string' && obj.answer.trim()
+        ? cleanModelText(obj.answer)
+        : isEn
+        ? 'Synthesis completed without text content.'
+        : 'Syntéza dokončena bez textového obsahu.',
+    cognitiveProcess: typeof obj.cognitiveProcess === 'string' ? cleanModelText(obj.cognitiveProcess) : '',
+    suggestedDomain: normalizeDomainCode(obj.suggestedDomain, fallbackDomain),
     followUpQuestions,
     ...(suggestedClarifications ? { suggestedClarifications } : {}),
     scores,
   };
 }
 
-function normalizeDialecticPayload(raw: any) {
+function normalizeDialecticPayload(raw: any, language: unknown) {
+  const isEn = language === 'EN';
   const obj = raw && typeof raw === 'object' ? raw : {};
   return {
     architekt_viewpoint: String(obj.architekt_viewpoint || '').trim() || 'Architekt: N/A',
@@ -334,9 +432,11 @@ function normalizeDialecticPayload(raw: any) {
     skeptik_divergence: clampUnitScore(obj.skeptik_divergence, 0.45),
     regulator_viewpoint: String(obj.regulator_viewpoint || '').trim() || 'Regulator: N/A',
     regulator_divergence: clampUnitScore(obj.regulator_divergence, 0.35),
-    inzener_viewpoint: String(obj.inzener_viewpoint || '').trim() || 'Inženýr: N/A',
+    inzener_viewpoint: String(obj.inzener_viewpoint || '').trim() || (isEn ? 'Engineer: N/A' : 'Inženýr: N/A'),
     inzener_divergence: clampUnitScore(obj.inzener_divergence, 0.2),
-    final_validated_decision: String(obj.final_validated_decision || '').trim() || 'Rozhodnutí čeká na upřesnění.',
+    final_validated_decision:
+      String(obj.final_validated_decision || '').trim() ||
+      (isEn ? 'Decision awaiting clarification.' : 'Rozhodnutí čeká na upřesnění.'),
     systemic_resilience: clampUnitScore(obj.systemic_resilience, 0.72),
     epistemic_uncertainty: clampUnitScore(obj.epistemic_uncertainty, 0.22),
     consensus_index: clampUnitScore(obj.consensus_index, 0.78),
@@ -694,16 +794,21 @@ async function runInteractionWithSdkFallback(
   }
 ): Promise<{ text: string; viaEndpoint: 'interactions' | 'models.generateContent' }> {
   const stepTimeout = params.timeoutMs || INFERENCE_TIMEOUT_MS;
+  const isGemini4 = /^gemini-4-/i.test(modelId);
+  const genConfig: Record<string, any> = {};
+  if (!isGemini4 && typeof params.temperature === 'number') {
+    genConfig.temperature = params.temperature;
+  }
+  if (typeof params.maxOutputTokens === 'number') {
+    genConfig.max_output_tokens = params.maxOutputTokens;
+  }
   try {
     const interaction = await withTimeout(
       ai.interactions.create({
         model: modelId,
         input: params.input,
         ...(params.systemInstruction ? { system_instruction: params.systemInstruction } : {}),
-        generation_config: {
-          ...(typeof params.temperature === 'number' ? { temperature: params.temperature } : {}),
-          ...(typeof params.maxOutputTokens === 'number' ? { max_output_tokens: params.maxOutputTokens } : {}),
-        },
+        ...(Object.keys(genConfig).length > 0 ? { generation_config: genConfig } : {}),
         ...(params.jsonSchema
           ? {
               response_format: {
@@ -1264,7 +1369,7 @@ async function createApp() {
             temperature: 0.2,
             maxOutputTokens: 256,
           });
-          return { result: out.text, viaEndpoint: out.viaEndpoint };
+          return { result: assertNonEmptyText(out.text, 'cascade'), viaEndpoint: out.viaEndpoint };
         },
       });
 
@@ -1290,7 +1395,7 @@ async function createApp() {
   app.post('/api/inference/synthesize', async (req, res) => {
     const {
       query,
-      domain = 'SYSTEMS_INTELLIGENCE',
+      domain = 'SYS',
       ecoMode = false,
       experienceMode = 'EXPERT',
       language = 'CS',
@@ -1307,7 +1412,7 @@ async function createApp() {
       return res.status(400).json({ error: 'INPUT_TOO_LONG', message: 'Query exceeds 40,000 characters.' });
     }
 
-    const safeDomain = typeof domain === 'string' && domain.trim() ? domain.trim().slice(0, 40) : 'SYS';
+    const safeDomain = normalizeDomainCode(domain, 'SYS');
     const langInstruction =
       language === 'EN' ? 'Respond clearly in English.' : 'Respond clearly in Czech (Čeština).';
 
@@ -1368,7 +1473,7 @@ async function createApp() {
           });
           const parsed = parseJsonResponse<any>(out.text);
           return {
-            result: normalizeSynthesizePayload(parsed, safeDomain),
+            result: normalizeSynthesizePayload(parsed, safeDomain, language),
             viaEndpoint: out.viaEndpoint,
           };
         },
@@ -1437,7 +1542,7 @@ async function createApp() {
             jsonSchema: schema,
           });
           return {
-            result: normalizeDialecticPayload(parseJsonResponse<any>(out.text)),
+            result: normalizeDialecticPayload(parseJsonResponse<any>(out.text), language),
             viaEndpoint: out.viaEndpoint,
           };
         },
@@ -1479,7 +1584,7 @@ async function createApp() {
             input: `Compare these O.M.N.I.S. cognitive records, identify cross-domain trade-offs, systemic deltas, and provide a strategic synthesis:\n\n${summaryInput}`,
             systemInstruction: `You are O.M.N.I.S. Comparative 8D Synthesis Engine. Provide concise markdown output highlighting structural deltas, risks, and action recommendations. ${langInstruction}`,
           });
-          return { result: out.text, viaEndpoint: out.viaEndpoint };
+          return { result: assertNonEmptyText(out.text, 'compare'), viaEndpoint: out.viaEndpoint };
         },
       });
 
@@ -1594,17 +1699,30 @@ async function createApp() {
             jsonSchema: schema,
           });
           const parsed = parseJsonResponse<any>(out.text);
+          const agentMessages = Array.isArray(parsed?.agentMessages)
+            ? parsed.agentMessages
+                .filter((m: any) => m && typeof m === 'object')
+                .map((m: any) => ({
+                  agentId: String(m.agentId || 'AGENT').trim(),
+                  text: cleanModelText(String(m.text || '')),
+                }))
+                .filter((m: any) => m.text.length > 0)
+            : [];
+          const coreSynthesis = cleanModelText(String(parsed?.coreSynthesis || ''));
+          if (!coreSynthesis && agentMessages.length === 0) {
+            const err: any = new Error('Upstream model returned an empty Nexus orchestration payload.');
+            err.status = 502;
+            err.code = 'UPSTREAM_EMPTY_RESPONSE';
+            throw err;
+          }
           return {
             result: {
-              agentMessages: Array.isArray(parsed?.agentMessages)
-                ? parsed.agentMessages
-                    .filter((m: any) => m && typeof m === 'object')
-                    .map((m: any) => ({
-                      agentId: String(m.agentId || 'AGENT').trim(),
-                      text: String(m.text || '').trim(),
-                    }))
-                : [],
-              coreSynthesis: String(parsed?.coreSynthesis || '').trim(),
+              agentMessages,
+              coreSynthesis:
+                coreSynthesis ||
+                (language === 'EN'
+                  ? 'Specialist viewpoints synthesized above without an explicit core summary.'
+                  : 'Výstupy specializovaných agentů byly vygenerovány níže bez souhrnného odstavce.'),
             },
             viaEndpoint: out.viaEndpoint,
           };
@@ -1669,13 +1787,13 @@ async function createApp() {
               `ocr-interactions:${modelId}`
             );
             return {
-              result: extractInteractionText(interaction),
+              result: assertNonEmptyText(extractInteractionText(interaction), 'ocr'),
               viaEndpoint: 'interactions' as const,
             };
           } catch (err: any) {
             const status = extractHttpStatus(err);
             const msg = String(err?.message || '');
-            if ((status !== 400 && status !== 404 && status !== 504) || /api key|permission|quota/i.test(msg)) {
+            if ((status !== 400 && status !== 404 && status !== 504 && err?.code !== 'UPSTREAM_EMPTY_RESPONSE') || /api key|permission|quota/i.test(msg)) {
               throw err;
             }
             const genRes = await withTimeout(
@@ -1695,7 +1813,7 @@ async function createApp() {
               `ocr-generateContent:${modelId}`
             );
             return {
-              result: extractInteractionText(genRes),
+              result: assertNonEmptyText(extractInteractionText(genRes), 'ocr'),
               viaEndpoint: 'models.generateContent' as const,
             };
           }
